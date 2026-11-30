@@ -44,7 +44,7 @@ export async function sendDailySummary(user: UserRow, now: Date, opts: { force?:
     title: msg.title,
     body: msg.body,
     tag: `daily-${today}`,
-    url: '/',
+    url: '/lista/hoje',
   });
 }
 
@@ -104,7 +104,7 @@ export async function sendDueReminders(user: UserRow, now: Date) {
         body: msg.body,
         tag: `reminder-${o.id}`,
         url: `/calendario?view=day&date=${o.date}&task=${encodeURIComponent(o.id)}`,
-        requireInteraction: offset <= 60,
+        requireInteraction: offset <= 60 || o.level === 3,
         data: { taskId: o.taskId, occurrenceDate: o.originalDate },
       });
       if (r.status === 'sent') sent++;

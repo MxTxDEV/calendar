@@ -12,6 +12,7 @@ import { categoriesRouter } from './routes/categories.js';
 import { cronRouter } from './routes/cron.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { pushRouter } from './routes/push.js';
+import { remindersRouter } from './routes/reminders.js';
 import { settingsRouter } from './routes/settings.js';
 import { subtasksRouter, tasksRouter } from './routes/tasks.js';
 
@@ -62,6 +63,7 @@ export function createApp() {
   api.use('/categories', requireAuth, categoriesRouter);
   api.use('/settings', requireAuth, settingsRouter);
   api.use('/dashboard', requireAuth, dashboardRouter);
+  api.use('/reminders', requireAuth, remindersRouter);
   api.use('/subtasks', requireAuth, subtasksRouter);
   api.use('/', requireAuth, tasksRouter);
   api.use((_req, _res, next) => next(new HttpError(404, 'Rota não encontrada.', 'not_found')));

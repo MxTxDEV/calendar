@@ -1,9 +1,11 @@
 import type { Occurrence } from '../lib/occurrences.js';
 import { weekdayName } from '../lib/time.js';
 
+const MARK = { 1: '', 2: ' ❗', 3: ' ‼️' } as const;
+
 function line(o: Occurrence) {
   const when = o.startTime ? o.startTime : 'Durante o dia';
-  return `• ${when} — ${o.title}`;
+  return `• ${when} — ${o.title}${MARK[o.level]}`;
 }
 
 function plural(n: number, one: string, many: string) {
@@ -27,7 +29,8 @@ export function dailySummary(today: Occurrence[], overdueCount: number, hour: nu
     const shown = pending.slice(0, 10);
     parts.push(shown.map(line).join('\n'));
     if (pending.length > shown.length) parts.push(`…e mais ${pending.length - shown.length}.`);
-    parts.push(`Você tem ${plural(pending.length, 'tarefa programada', 'tarefas programadas')} para hoje.\nVamos começar!`);
+    const urgent = pending.filter((o) => o.level === 3).length;
+    parts.push(`Você tem ${plural(pending.length, 'tarefa programada', 'tarefas programadas')} para hoje${urgent ? ` (${urgent} urgente${urgent > 1 ? 's' : ''} ‼️)` : ''}.\nVamos começar!`);
   }
   if (overdueCount > 0) parts.push(`⚠️ ${plural(overdueCount, 'tarefa atrasada', 'tarefas atrasadas')} aguardando você.`);
   return { title, body: parts.join('\n\n'), count: pending.length };
@@ -47,7 +50,7 @@ export function weeklySummary(week: Occurrence[], weekDates: string[]) {
   for (const date of weekDates) {
     const items = pending.filter((o) => o.date === date);
     if (!items.length) continue;
-    const shown = items.slice(0, 5).map((o) => `• ${o.startTime ? `${o.startTime} ` : ''}${o.title}`);
+    const shown = items.slice(0, 5).map((o) => `• ${o.startTime ? `${o.startTime} ` : ''}${o.title}${MARK[o.level]}`);
     if (items.length > 5) shown.push(`• …e mais ${items.length - 5}`);
     blocks.push(`${weekdayName(date).toUpperCase()}\n${shown.join('\n')}`);
   }
@@ -68,7 +71,7 @@ export function formatLead(minutes: number) {
 }
 
 export function reminderMessage(o: Occurrence, minutesLeft: number, configuredOffset: number) {
-  const title = `⏰ Lembrete: ${o.title}`;
+  const title = o.level === 3 ? `🔴 Urgente: ${o.title}` : `⏰ Lembrete: ${o.title}`;
   let body: string;
   if (o.allDay) {
     const days = Math.floor(configuredOffset / 1440);

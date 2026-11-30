@@ -103,7 +103,7 @@ interface TaskInsert {
   reminders: number[];
 }
 
-async function insertTask(db: PoolClient, uid: string, t: TaskInsert, subtasks: { title: string; done: boolean }[] = []) {
+export async function insertTask(db: PoolClient, uid: string, t: TaskInsert, subtasks: { title: string; done: boolean }[] = []) {
   const { rows } = await db.query<TaskRow>(
     `INSERT INTO tasks (user_id, title, description, notes, date, start_time, end_time, category_id, priority, status,
                         completed_at, recurrence, reminders)

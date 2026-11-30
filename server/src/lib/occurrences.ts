@@ -1,6 +1,7 @@
 import { query, type Queryable, pool } from '../db/pool.js';
 import { expandDates, isOccurrence, type Recurrence } from './recurrence.js';
 import { addDays, hhmm, localInstant, nowIn } from './time.js';
+import { levelOf, type Level } from './nlp.js';
 
 export type Status = 'pending' | 'in_progress' | 'done';
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
@@ -56,6 +57,8 @@ export interface Occurrence {
   notes: string;
   categoryId: string | null;
   priority: Priority;
+  /** urgência 1 (baixa), 2 (média) ou 3 (urgente) */
+  level: Level;
   status: Status;
   completedAt: string | null;
   recurring: boolean;
@@ -63,6 +66,7 @@ export interface Occurrence {
   reminders: number[];
   rescheduled: boolean;
   subtasks: Subtask[];
+  overdue?: boolean;
 }
 
 export function occurrenceFrom(task: TaskRow, originalDate: string, ex?: ExceptionRow, subtasks: Subtask[] = []): Occurrence {
@@ -86,6 +90,7 @@ export function occurrenceFrom(task: TaskRow, originalDate: string, ex?: Excepti
     notes: task.notes,
     categoryId: task.category_id,
     priority: task.priority,
+    level: levelOf(task.priority),
     status,
     completedAt: completedAt ? new Date(completedAt).toISOString() : null,
     recurring,
@@ -109,7 +114,7 @@ export function sortOccurrences(list: Occurrence[]) {
   );
 }
 
-async function loadSubtasks(taskIds: string[], db: Queryable) {
+export async function loadSubtasks(taskIds: string[], db: Queryable) {
   const map = new Map<string, Subtask[]>();
   if (!taskIds.length) return map;
   const { rows } = await query<Subtask & { task_id: string }>(

@@ -266,3 +266,50 @@ describe('dashboard e configurações', () => {
     expect((await agent.get(`/api/tasks/${t.id}`)).body.task.categoryId).toBeNull();
   });
 });
+
+describe('lembretes (estilo Apple) e voz', () => {
+  it('interpreta uma frase e cria o lembrete com urgência e avisos', async () => {
+    const { agent } = await newUser();
+    const parsed = await agent.post('/api/reminders/parse').send({ text: 'Me lembra de ligar pro banco amanhã às 14h urgência 3' });
+    expect(parsed.status).toBe(200);
+    expect(parsed.body.draft).toMatchObject({ title: 'Ligar pro banco', startTime: '14:00', level: 3, priority: 'urgent', reminders: [0, 15, 60] });
+
+    const quick = await agent.post('/api/reminders/quick').send({ text: 'Reunião na lista trabalho amanhã às 9h urgência 2' });
+    expect(quick.status).toBe(201);
+    expect(quick.body.task).toMatchObject({ title: 'Reunião', startTime: '09:00', level: 2, reminders: [0, 15] });
+    expect(quick.body.task.categoryId).toBeTruthy();
+    expect((await agent.post('/api/reminders/parse').send({ text: '   ' })).status).toBe(400);
+  });
+
+  it('listas inteligentes: abertos, concluídos e contagens', async () => {
+    const { agent } = await newUser();
+    const dash = (await agent.get('/api/dashboard')).body;
+    const today = dash.today as string;
+    const d = (n: number) => new Date(Date.parse(today) + n * 86400000).toISOString().slice(0, 10);
+    const a = (await agent.post('/api/tasks').send({ title: 'Hoje A', date: today, priority: 'urgent' })).body.task;
+    await agent.post('/api/tasks').send({ title: 'Atrasada', date: d(-3) });
+    await agent.post('/api/tasks').send({ title: 'Futura', date: d(5), startTime: '10:00' });
+    await agent.post('/api/tasks').send({ title: 'Diária', date: d(-2), recurrence: { freq: 'daily' } });
+    const done = (await agent.post('/api/tasks').send({ title: 'Feita', date: today })).body.task;
+    await agent.post(`/api/tasks/${done.id}/status`).send({ status: 'done' });
+
+    const r = (await agent.get('/api/reminders')).body;
+    expect(r.open.map((o: any) => o.title).sort()).toEqual(['Atrasada', 'Diária', 'Futura', 'Hoje A']);
+    // recorrente aparece uma única vez, na próxima ocorrência em aberto
+    expect(r.open.filter((o: any) => o.title === 'Diária')).toHaveLength(1);
+    expect(r.completed.map((o: any) => o.title)).toEqual(['Feita']);
+    expect(r.counts).toMatchObject({ today: 3, scheduled: 1, all: 4, urgent: 1, completed: 1 });
+    expect(a.level).toBe(3);
+  });
+
+  it('concluir uma ocorrência recorrente a move para os concluídos e avança a próxima', async () => {
+    const { agent } = await newUser();
+    const today = (await agent.get('/api/dashboard')).body.today as string;
+    const t = (await agent.post('/api/tasks').send({ title: 'Vitamina', date: today, recurrence: { freq: 'daily' } })).body.task;
+    await agent.post(`/api/tasks/${t.taskId}/status`).send({ status: 'done', occurrenceDate: today });
+    const r = (await agent.get('/api/reminders')).body;
+    expect(r.completed.map((o: any) => o.title)).toEqual(['Vitamina']);
+    const next = r.open.find((o: any) => o.title === 'Vitamina');
+    expect(next.date > today).toBe(true);
+  });
+});
