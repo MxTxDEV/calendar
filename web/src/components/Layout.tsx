@@ -1,17 +1,18 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, LayoutDashboard, Plus, Settings as SettingsIcon } from 'lucide-react';
+import { CalendarDays, ListChecks, Mic, Plus, Settings as SettingsIcon } from 'lucide-react';
 import { TaskDetail } from './TaskDetail';
 import { TaskForm } from './TaskForm';
 import { Toasts } from './Toasts';
+import { VoiceCapture } from './VoiceCapture';
 import { useUI } from '../lib/ui';
 import { useSettings } from '../lib/queries';
 import { useTheme } from '../lib/theme';
 import { syncSubscription } from '../lib/push';
 
 const links = [
-  { to: '/', label: 'Hoje', icon: LayoutDashboard, end: true },
-  { to: '/calendario', label: 'Calendário', icon: CalendarDays },
+  { to: '/', label: 'Lembretes', icon: ListChecks, end: true },
+  { to: '/calendario', label: 'Agenda', icon: CalendarDays },
   { to: '/configuracoes', label: 'Ajustes', icon: SettingsIcon },
 ];
 
@@ -21,6 +22,7 @@ export function Layout() {
   const loc = useLocation();
   const nav = useNavigate();
   useTheme(settings?.theme);
+  const showActions = loc.pathname === '/' || loc.pathname.startsWith('/lista') || loc.pathname.startsWith('/calendario');
 
   useEffect(() => { void syncSubscription(); }, []);
 
@@ -61,11 +63,17 @@ export function Layout() {
           </NavLink>
         ))}
       </nav>
-      <button className="fab" onClick={() => ui.openNewTask()}><Plus size={20} strokeWidth={2.4} /> Nova tarefa</button>
+      {showActions && (
+        <div className="actionbar">
+          <button className="new-btn" onClick={() => ui.openNewTask()}><span className="plus"><Plus size={18} strokeWidth={2.6} /></span> Nova lembrança</button>
+          <button className="mic-fab" onClick={() => ui.openVoice()} aria-label="Criar lembrete por voz"><Mic size={26} /></button>
+        </div>
+      )}
 
       {ui.newTask && <TaskForm preset={ui.newTask} onClose={ui.closeAll} />}
       {ui.editing && <TaskForm initial={ui.editing} onClose={ui.closeAll} />}
       {ui.viewing && <TaskDetail task={ui.viewing} onClose={ui.closeAll} />}
+      {ui.voice && <VoiceCapture categoryId={ui.voice.categoryId} onClose={ui.closeAll} />}
       <Toasts />
     </div>
   );

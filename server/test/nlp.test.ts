@@ -120,6 +120,7 @@ describe('interpretador de lembretes (pt-BR)', () => {
     expect(p('tomar vitamina todos os dias').recurrence).toMatchObject({ freq: 'daily' });
     expect(p('reunião toda segunda às 9h')).toMatchObject({ date: '2026-12-07', startTime: '09:00', recurrence: { freq: 'weekly', byWeekday: [1] } });
     expect(p('academia toda segunda, quarta e sexta às 18h').recurrence).toMatchObject({ freq: 'weekly', byWeekday: [1, 3, 5] });
+    expect(p('academia toda segunda quarta e sexta às 18h')).toMatchObject({ title: 'Academia', recurrence: { byWeekday: [1, 3, 5] } });
     expect(p('relatório de segunda a sexta às 17h').recurrence).toMatchObject({ freq: 'weekly', byWeekday: [1, 2, 3, 4, 5] });
     expect(p('limpar a casa toda semana').recurrence).toMatchObject({ freq: 'weekly' });
     expect(p('pagar aluguel todo dia 5')).toMatchObject({ date: '2026-12-05', recurrence: { freq: 'monthly' }, title: 'Pagar aluguel' });

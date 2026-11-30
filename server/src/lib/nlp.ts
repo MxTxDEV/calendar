@@ -189,7 +189,7 @@ export function parseReminder(input: string, ctx: ParseContext): ParsedReminder 
     if ((m = s.match(/\b(?:de\s+)?segunda(?:\s*-?\s*feira)?\s+(?:a|ate)\s+sexta(?:\s*-?\s*feira)?\b|\bdias?\s+uteis\b|\bem\s+dias\s+uteis\b/))) {
       recurrence = rule('weekly', 1, [1, 2, 3, 4, 5]);
       s.take(m);
-    } else if ((m = s.match(new RegExp(`\\btod(?:a|as)\\s+(?:as\\s+)?${WD_FEIRA}s?(?:(?:\\s*,\\s*|\\s+e\\s+)(?:as\\s+)?${WD_FEIRA}s?)*`)))) {
+    } else if ((m = s.match(new RegExp(`\\btod(?:a|as)\\s+(?:as\\s+)?${WD_FEIRA}s?(?:(?:\\s*,\\s*|\\s+e\\s+|\\s+)(?:as\\s+)?${WD_FEIRA}s?)*`)))) {
       const days = wdList(m[0]);
       recurrence = rule('weekly', 1, days);
       s.take(m);

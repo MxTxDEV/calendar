@@ -1,16 +1,19 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CalendarCheck, ChevronLeft, ChevronRight } from 'lucide-react';
-import { TaskItem } from '../components/TaskItem';
+import { ReminderRow } from '../components/ReminderRow';
+import { TimeGrid } from '../components/TimeGrid';
 import {
-  addDays, addMonths, cap, dayNum, endOfMonth, longDate, monthGrid, monthTitle, startOfMonth, startOfWeek, todayIn, weekTitle, weekdayLong, weekdayShort,
+  addDays, addMonths, cap, dayNum, endOfMonth, longDate, monthGrid, monthTitle, nowTimeIn, startOfMonth, startOfWeek, todayIn, weekTitle, weekdayLong, weekdayShort,
 } from '../lib/dates';
 import { useCategoryMap, useToggleDone } from '../lib/hooks';
+import { LEVELS } from '../lib/level';
 import { useOccurrences, useSettings } from '../lib/queries';
 import type { Occurrence } from '../lib/types';
 import { useUI } from '../lib/ui';
 
 type View = 'day' | 'week' | 'month';
+type Filter = 'all' | 1 | 2 | 3;
 
 export function CalendarPage() {
   const { data: settings } = useSettings();
@@ -22,12 +25,19 @@ export function CalendarPage() {
   const cats = useCategoryMap();
   const toggle = useToggleDone();
   const { openView, openNewTask } = useUI();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [tick, setTick] = useState(0);
 
-  const set = (next: { view?: View; date?: string }, replace = false) => {
+  // atualiza a linha do "agora" a cada minuto
+  useEffect(() => { const t = setInterval(() => setTick((n) => n + 1), 60_000); return () => clearInterval(t); }, []);
+  const nowTime = useMemo(() => nowTimeIn(tz), [tz, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nowMinutes = Number(nowTime.slice(0, 2)) * 60 + Number(nowTime.slice(3, 5));
+
+  const set = (next: { view?: View; date?: string }) => {
     const p = new URLSearchParams(params);
     if (next.view) p.set('view', next.view);
     if (next.date) p.set('date', next.date);
-    setParams(p, { replace });
+    setParams(p);
   };
 
   const range = useMemo(() => {
@@ -38,13 +48,14 @@ export function CalendarPage() {
   }, [view, date]);
 
   const { data: occ = [], isFetching } = useOccurrences(range.from, range.to);
+  const filtered = useMemo(() => (filter === 'all' ? occ : occ.filter((o) => o.level === filter)), [occ, filter]);
   const byDay = useMemo(() => {
     const m = new Map<string, Occurrence[]>();
-    for (const o of occ) (m.get(o.date) ?? m.set(o.date, []).get(o.date)!).push(o);
+    for (const o of filtered) (m.get(o.date) ?? m.set(o.date, []).get(o.date)!).push(o);
     return m;
-  }, [occ]);
+  }, [filtered]);
 
-  // abre a tarefa indicada pela notificação (?task=<id>)
+  // abre o lembrete indicado pela notificação (?task=<id>)
   const taskParam = params.get('task');
   useEffect(() => {
     if (!taskParam) return;
@@ -59,11 +70,13 @@ export function CalendarPage() {
 
   const step = (dir: -1 | 1) => set({ date: view === 'day' ? addDays(date, dir) : view === 'week' ? addDays(date, 7 * dir) : addMonths(date, dir) });
   const title = view === 'day' ? longDate(date) : view === 'week' ? weekTitle(startOfWeek(date)) : monthTitle(date);
+  const weekDays = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(date), i));
+  const urgentCount = occ.filter((o) => o.level === 3 && o.status !== 'done').length;
 
-  const taskList = (list: Occurrence[]) =>
-    list.map((t, i) => (
-      <TaskItem key={t.id} index={i} task={t} category={t.categoryId ? cats.get(t.categoryId) : undefined} onOpen={() => openView(t)} onToggle={() => toggle(t)} />
-    ));
+  const rows = (list: Occurrence[]) =>
+    list.map((t, i) => <ReminderRow key={t.id} index={i} task={t} today={today} category={t.categoryId ? cats.get(t.categoryId) : undefined} onOpen={() => openView(t)} onToggle={() => toggle(t)} />);
+
+  const color = (o: Occurrence) => (o.categoryId ? cats.get(o.categoryId)?.color : undefined) ?? 'var(--border-strong)';
 
   return (
     <>
@@ -75,46 +88,47 @@ export function CalendarPage() {
           ))}
         </div>
         <div className="row" style={{ gap: 2 }}>
-          <button className="icon-btn" onClick={() => step(-1)} aria-label="Anterior"><ChevronLeft size={20} /></button>
+          <button className="icon-btn" onClick={() => step(-1)} aria-label="Anterior"><ChevronLeft size={22} /></button>
           <button className="btn sm" onClick={() => set({ date: today })}>Hoje</button>
-          <button className="icon-btn" onClick={() => step(1)} aria-label="Próximo"><ChevronRight size={20} /></button>
+          <button className="icon-btn" onClick={() => step(1)} aria-label="Próximo"><ChevronRight size={22} /></button>
         </div>
       </div>
 
+      <div className="filter-row" role="group" aria-label="Filtrar por urgência">
+        <button className={`chip ${filter === 'all' ? 'on' : ''}`} onClick={() => setFilter('all')}>Todas</button>
+        {[...LEVELS].reverse().map((l) => (
+          <button key={l.n} className={`chip ${filter === l.n ? 'on' : ''}`} onClick={() => setFilter(filter === l.n ? 'all' : l.n)} aria-pressed={filter === l.n}>
+            <b style={{ color: filter === l.n ? '#fff' : l.color, letterSpacing: '-0.08em' }}>{l.mark}</b> {l.n} · {l.label}
+          </button>
+        ))}
+        {urgentCount > 0 && <span className="badge danger" style={{ alignSelf: 'center', marginLeft: 4 }}>{urgentCount} urgente{urgentCount > 1 ? 's' : ''} no período</span>}
+      </div>
+
       {view === 'day' && (
-        <>
-          <WeekStrip date={date} today={today} byDay={byDay} onPick={(d) => set({ date: d })} />
-          <div className="card list">
-            {(byDay.get(date) ?? []).length === 0 ? (
-              <div className="empty"><div className="ico"><CalendarCheck size={22} /></div><b>Nada por aqui</b><p className="small">Nenhuma tarefa em {cap(weekdayLong(date))}.</p>
-                <button className="btn primary sm" style={{ marginTop: 12 }} onClick={() => openNewTask({ date })}>+ Nova tarefa</button></div>
-            ) : taskList(byDay.get(date)!)}
-          </div>
-        </>
+        <TimeGrid days={[date]} byDay={byDay} today={today} nowMinutes={nowMinutes} cats={cats} onOpen={openView} onSlot={(d, t) => openNewTask({ date: d, startTime: t })} compact />
       )}
 
       {view === 'week' && (
-        <div className="week-grid">
-          {Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(date), i)).map((d) => {
-            const items = byDay.get(d) ?? [];
-            return (
-              <div key={d} className={`card day-col ${d === today ? 'today' : ''}`}>
-                <h3 style={{ cursor: 'pointer' }} onClick={() => set({ view: 'day', date: d })}>{cap(weekdayShort(d))} <span>{dayNum(d)}</span></h3>
-                {/* celular: lista completa; desktop: cartões compactos */}
-                <div className="only-mobile">{items.length ? <div className="list" style={{ margin: '0 -10px' }}>{taskList(items)}</div> : <span className="faint xs">Livre</span>}</div>
-                <div className="only-desktop">
-                  {items.map((t) => (
-                    <div key={t.id} className={`mini ${t.status === 'done' ? 'done' : ''}`} style={{ borderLeftColor: cats.get(t.categoryId ?? '')?.color ?? 'var(--border-strong)' }} onClick={() => openView(t)}>
-                      <span className="t">{t.startTime ?? '•'}</span><span className="truncate">{t.title}</span>
-                    </div>
-                  ))}
-                  {!items.length && <span className="faint xs">Livre</span>}
-                  <button className="btn ghost sm block" style={{ marginTop: 4, color: 'var(--text-3)' }} onClick={() => openNewTask({ date: d })}>+</button>
+        <>
+          <div className="only-desktop">
+            <TimeGrid days={weekDays} byDay={byDay} today={today} nowMinutes={nowMinutes} cats={cats} onOpen={openView} onSlot={(d, t) => openNewTask({ date: d, startTime: t })} />
+          </div>
+          <div className="only-mobile">
+            {weekDays.map((d) => {
+              const items = byDay.get(d) ?? [];
+              return (
+                <div key={d} style={{ marginBottom: 6 }}>
+                  <div className="group-title row" style={{ color: d === today ? 'var(--accent)' : undefined, justifyContent: 'space-between' }} onClick={() => set({ view: 'day', date: d })}>
+                    <span>{cap(weekdayLong(d))} · {dayNum(d)}</span>{d === today && <span className="badge accent">Hoje</span>}
+                  </div>
+                  <div className="group">
+                    {items.length ? rows(items) : <div className="empty small" style={{ padding: 14 }}>Livre</div>}
+                  </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
 
       {view === 'month' && (
@@ -126,37 +140,29 @@ export function CalendarPage() {
               const inMonth = d >= startOfMonth(date) && d <= endOfMonth(date);
               return (
                 <button key={d} className={`cell ${d === today ? 'today' : ''} ${d === date ? 'sel' : ''} ${inMonth ? '' : 'out'}`}
-                  onClick={() => set({ date: d })} onDoubleClick={() => set({ view: 'day', date: d })} aria-label={`${dayNum(d)}, ${items.length} tarefas`}>
+                  onClick={() => set({ date: d })} onDoubleClick={() => set({ view: 'day', date: d })} aria-label={`${dayNum(d)}, ${items.length} lembretes`}>
                   <span className="n">{dayNum(d)}</span>
                   {items.slice(0, 3).map((t) => (
-                    <span key={t.id} className="pill truncate" style={{ borderLeftColor: cats.get(t.categoryId ?? '')?.color ?? 'var(--border-strong)', opacity: t.status === 'done' ? 0.5 : 1 }}>{t.startTime ? `${t.startTime} ` : ''}{t.title}</span>
+                    <span key={t.id} className="pill truncate" style={{ ['--c' as any]: color(t), opacity: t.status === 'done' ? 0.5 : 1 }}>
+                      {t.level > 1 && <span className={`lvl-mark l${t.level}`}>{LEVELS[t.level - 1].mark} </span>}{t.startTime ? `${t.startTime} ` : ''}{t.title}
+                    </span>
                   ))}
                   {items.length > 3 && <span className="pill faint">+{items.length - 3}</span>}
-                  <span className="dots">{items.slice(0, 6).map((t) => <i key={t.id} style={{ background: cats.get(t.categoryId ?? '')?.color ?? 'var(--text-3)' }} />)}</span>
+                  <span className="dots">{items.slice(0, 6).map((t) => <i key={t.id} style={{ background: t.level === 3 ? 'var(--danger)' : color(t) }} />)}</span>
                 </button>
               );
             })}
           </div>
           <section className="section">
             <div className="section-head"><h2>{longDate(date)}</h2><button className="btn sm" onClick={() => set({ view: 'day', date })}>Abrir dia</button></div>
-            <div className="card list">
-              {(byDay.get(date) ?? []).length === 0 ? <div className="empty small">Nenhuma tarefa neste dia.</div> : taskList(byDay.get(date)!)}
+            <div className="group">
+              {(byDay.get(date) ?? []).length === 0 ? (
+                <div className="empty"><div className="ico"><CalendarCheck size={22} /></div><p className="small">Nenhum lembrete neste dia.</p></div>
+              ) : rows(byDay.get(date)!)}
             </div>
           </section>
         </>
       )}
     </>
-  );
-}
-
-function WeekStrip({ date, today, byDay, onPick }: { date: string; today: string; byDay: Map<string, Occurrence[]>; onPick: (d: string) => void }) {
-  return (
-    <div className="week-strip">
-      {Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(date), i)).map((d) => (
-        <button key={d} className={`wd ${d === today ? 'today' : ''} ${d === date ? 'sel' : ''}`} onClick={() => onPick(d)} aria-label={`${weekdayLong(d)} ${dayNum(d)}`}>
-          <span>{weekdayShort(d)}</span><b>{dayNum(d)}</b>
-        </button>
-      ))}
-    </div>
   );
 }

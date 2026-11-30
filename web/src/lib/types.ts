@@ -1,6 +1,7 @@
 export type Status = 'pending' | 'in_progress' | 'done';
 export type Priority = 'low' | 'medium' | 'high' | 'urgent';
 export type Scope = 'this' | 'following' | 'all';
+export type Level = 1 | 2 | 3;
 
 export interface Recurrence {
   freq: 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -25,6 +26,7 @@ export interface Occurrence {
   notes: string;
   categoryId: string | null;
   priority: Priority;
+  level: Level;
   status: Status;
   completedAt: string | null;
   recurring: boolean;
@@ -74,4 +76,24 @@ export interface TaskInput {
   priority: Priority;
   recurrence: Recurrence | null;
   reminders: number[];
+}
+
+export interface RemindersData {
+  today: string;
+  timezone: string;
+  open: Occurrence[];
+  completed: Occurrence[];
+  counts: { today: number; scheduled: number; all: number; urgent: number; completed: number };
+}
+
+export interface Draft {
+  title: string;
+  date: string;
+  startTime: string | null;
+  endTime: string | null;
+  level: Level;
+  recurrence: Recurrence | null;
+  reminders: number[];
+  categoryId: string | null;
+  found: { date: boolean; time: boolean; level: boolean; recurrence: boolean; category: boolean; reminders: boolean };
 }

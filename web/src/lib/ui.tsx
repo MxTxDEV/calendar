@@ -7,6 +7,8 @@ interface UI {
   newTask: { date?: string; startTime?: string } | null;
   editing: Occurrence | null;
   viewing: Occurrence | null;
+  voice: { categoryId?: string | null } | null;
+  openVoice: (opts?: { categoryId?: string | null }) => void;
   openNewTask: (preset?: { date?: string; startTime?: string }) => void;
   openEdit: (o: Occurrence) => void;
   openView: (o: Occurrence | null) => void;
@@ -24,6 +26,7 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [newTask, setNewTask] = useState<UI['newTask']>(null);
   const [editing, setEditing] = useState<Occurrence | null>(null);
   const [viewing, setViewing] = useState<Occurrence | null>(null);
+  const [voice, setVoice] = useState<UI['voice']>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   const toast = useCallback<UI['toast']>((text, opts = {}) => {
@@ -34,13 +37,14 @@ export function UIProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<UI>(
     () => ({
-      newTask, editing, viewing, toasts, toast,
+      newTask, editing, viewing, voice, toasts, toast,
+      openVoice: (o = {}) => { setViewing(null); setVoice(o); },
       openNewTask: (p = {}) => { setViewing(null); setNewTask(p); },
       openEdit: (o) => { setViewing(null); setEditing(o); },
       openView: setViewing,
-      closeAll: () => { setNewTask(null); setEditing(null); setViewing(null); },
+      closeAll: () => { setNewTask(null); setEditing(null); setViewing(null); setVoice(null); },
     }),
-    [newTask, editing, viewing, toasts, toast],
+    [newTask, editing, viewing, voice, toasts, toast],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

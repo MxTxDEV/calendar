@@ -1,5 +1,15 @@
 # MyDay — calendário e assistente pessoal
 
+Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **agenda** no estilo Google Calendar.
+
+- **Lembretes por voz:** toque no microfone e diga, por exemplo, *“me lembra de ligar pro banco amanhã às 14h, urgência 3, me avisa 30 minutos antes”*.
+  O app entende dia, hora, urgência (1, 2 ou 3), lista, repetição (“toda segunda”) e avisos antecipados, mostra o que entendeu e só salva quando você confirma.
+  O reconhecimento de fala usa o recurso do navegador (Chrome/Android/Safari); onde ele não existir (ex.: alguns iPhones com o app instalado), use o microfone 🎤 do teclado do celular no mesmo campo.
+- **Urgência 1, 2 e 3** em tudo: marcação `!`, `!!`, `!!!`, filtro na agenda, avisos extras para as urgentes (na hora, 15 min e 1 h antes).
+- **Tudo avisa:** todo lembrete notifica na hora (e antes, se configurado); sem horário, às 09:00 do dia. Mais o resumo diário (07:00) e o semanal (segunda 07:00).
+- **Listas inteligentes:** Hoje, Agendados, Todos, Urgentes e Concluídos, além das suas listas coloridas.
+- **Agenda:** dia, semana (grade de horários) e mês.
+
 PWA instalável com calendário (dia/semana/mês), tarefas com recorrência, subtarefas, categorias, dashboard e
 **notificações Web Push reais** (resumo diário, resumo semanal e lembretes) enviadas pelo servidor — o app não
 precisa estar aberto.

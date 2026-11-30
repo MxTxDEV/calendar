@@ -223,7 +223,7 @@ function CategoryList({ onEdit }: { onEdit: (c: Category) => void }) {
   );
 }
 
-function CategoryEditor({ category, onClose }: { category: Category | null; onClose: () => void }) {
+export function CategoryEditor({ category, onClose }: { category: Category | null; onClose: () => void }) {
   const m = useCategoryMutations();
   const { toast } = useUI();
   const [name, setName] = useState(category?.name ?? '');

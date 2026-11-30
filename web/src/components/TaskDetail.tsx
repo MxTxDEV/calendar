@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Bell, CalendarClock, Check, Clock, Copy, Pencil, Play, Plus, Repeat, RotateCcw, Trash2, X } from 'lucide-react';
 import { ConfirmDialog, Modal, ScopeDialog } from './Modal';
 import { CategoryIcon } from '../lib/category-icons';
-import { PRIORITY_LABEL, STATUS_LABEL, describeRecurrence, longDate, reminderLabel, timeRange } from '../lib/dates';
+import { STATUS_LABEL, describeRecurrence, longDate, reminderLabel, timeRange } from '../lib/dates';
+import { LEVELS } from '../lib/level';
 import { useCategories, useOccurrences, useTaskMutations } from '../lib/queries';
 import type { Occurrence, Scope, Status } from '../lib/types';
 import { useUI } from '../lib/ui';
@@ -29,7 +30,7 @@ export function TaskDetail({ task: initial, onClose }: { task: Occurrence; onClo
 
   const doDelete = (scope: Scope) => {
     m.remove.mutate({ task, scope }, {
-      onSuccess: () => { toast('Tarefa excluída'); onClose(); },
+      onSuccess: () => { toast('Lembrete excluído'); onClose(); },
       onError: fail,
     });
   };
@@ -38,7 +39,7 @@ export function TaskDetail({ task: initial, onClose }: { task: Occurrence; onClo
     if (rsTime && rsEnd && rsEnd <= rsTime) return toast('O término precisa ser depois do início.', { kind: 'error' });
     m.reschedule.mutate(
       { task, date: rsDate, startTime: rsTime || null, endTime: rsTime && rsEnd ? rsEnd : null },
-      { onSuccess: () => { toast('Tarefa reagendada'); onClose(); }, onError: fail },
+      { onSuccess: () => { toast('Lembrete reagendado'); onClose(); }, onError: fail },
     );
   };
 
@@ -53,12 +54,12 @@ export function TaskDetail({ task: initial, onClose }: { task: Occurrence; onClo
   return (
     <>
       <Modal
-        title={<span className="row"><span className="dot" style={{ background: category?.color ?? 'var(--border-strong)' }} />{category?.name ?? 'Tarefa'}</span>}
+        title={<span className="row"><span className="dot" style={{ background: category?.color ?? 'var(--border-strong)' }} />{category?.name ?? 'Lembrete'}</span>}
         onClose={onClose}
         headerExtra={
           <>
             <button className="icon-btn" onClick={() => openEdit(task)} aria-label="Editar" title="Editar"><Pencil size={18} /></button>
-            <button className="icon-btn" onClick={() => m.duplicate.mutate({ task }, { onSuccess: () => { toast('Tarefa duplicada'); onClose(); }, onError: fail })} aria-label="Duplicar" title="Duplicar"><Copy size={18} /></button>
+            <button className="icon-btn" onClick={() => m.duplicate.mutate({ task }, { onSuccess: () => { toast('Lembrete duplicado'); onClose(); }, onError: fail })} aria-label="Duplicar" title="Duplicar"><Copy size={18} /></button>
             <button className="icon-btn" onClick={() => setMode('reschedule')} aria-label="Reagendar" title="Reagendar"><CalendarClock size={18} /></button>
             <button className="icon-btn" style={{ color: 'var(--danger)' }} onClick={() => setMode(task.recurring ? 'delete-scope' : 'delete')} aria-label="Excluir" title="Excluir"><Trash2 size={18} /></button>
           </>
@@ -82,7 +83,7 @@ export function TaskDetail({ task: initial, onClose }: { task: Occurrence; onClo
           </div>
 
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <span className={`badge ${task.priority === 'urgent' ? 'danger' : task.priority === 'high' ? 'accent' : ''}`}>Prioridade {PRIORITY_LABEL[task.priority].toLowerCase()}</span>
+            <span className={`badge ${task.level === 3 ? 'danger' : task.level === 2 ? 'accent' : ''}`}><b style={{ letterSpacing: '-0.08em' }}>{LEVELS[task.level - 1].mark}</b> Urgência {task.level} · {LEVELS[task.level - 1].label}</span>
             {category && <span className="badge" style={{ color: category.color }}><CategoryIcon name={category.icon} size={12} /> {category.name}</span>}
             {task.rescheduled && <span className="badge">Reagendada</span>}
           </div>
@@ -124,7 +125,7 @@ export function TaskDetail({ task: initial, onClose }: { task: Occurrence; onClo
       </Modal>
 
       {mode === 'delete' && (
-        <ConfirmDialog title="Excluir tarefa?" text={`“${task.title}” será removida permanentemente.`} confirmLabel="Excluir" danger onClose={() => setMode(null)} onConfirm={() => doDelete('all')} />
+        <ConfirmDialog title="Excluir lembrete?" text={`“${task.title}” será removida permanentemente.`} confirmLabel="Excluir" danger onClose={() => setMode(null)} onConfirm={() => doDelete('all')} />
       )}
       {mode === 'delete-scope' && <ScopeDialog title="Excluir tarefa recorrente" verb="excluir" onClose={() => setMode(null)} onPick={doDelete} />}
       {mode === 'reschedule' && (

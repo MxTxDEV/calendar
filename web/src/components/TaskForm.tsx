@@ -3,9 +3,10 @@ import { Plus, X } from 'lucide-react';
 import { Modal, ScopeDialog } from './Modal';
 import { ApiError } from '../lib/api';
 import { CategoryIcon } from '../lib/category-icons';
-import { isoWeekday, reminderLabel, todayIn, PRIORITY_LABEL, weekdayShort } from '../lib/dates';
+import { isoWeekday, reminderLabel, todayIn, weekdayShort } from '../lib/dates';
+import { LEVELS, levelToPriority, priorityToLevel } from '../lib/level';
 import { useCategories, useSettings, useTaskMutations } from '../lib/queries';
-import type { Occurrence, Priority, Recurrence, Scope } from '../lib/types';
+import type { Level, Occurrence, Recurrence, Scope } from '../lib/types';
 import { useUI } from '../lib/ui';
 
 type RepeatKind = 'none' | 'daily' | 'weekly' | 'weekdays' | 'monthly' | 'custom';
@@ -37,7 +38,7 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
   const [startTime, setStartTime] = useState(initial?.startTime ?? preset?.startTime ?? '09:00');
   const [endTime, setEndTime] = useState(initial?.endTime ?? '');
   const [categoryId, setCategoryId] = useState<string | null>(initial?.categoryId ?? null);
-  const [priority, setPriority] = useState<Priority>(initial?.priority ?? 'medium');
+  const [level, setLevel] = useState<Level>(initial ? priorityToLevel(initial.priority) : 1);
   const [reminders, setReminders] = useState<number[]>(initial?.reminders ?? settings?.defaultReminders ?? [15]);
   const [customReminder, setCustomReminder] = useState('');
   const [subtasks, setSubtasks] = useState<string[]>([]);
@@ -94,7 +95,7 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
       startTime: hasTime ? startTime : null,
       endTime: hasTime && endTime ? endTime : null,
       categoryId,
-      priority,
+      priority: levelToPriority(level),
       recurrence,
       reminders,
     };
@@ -102,7 +103,7 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
       if (!editing) {
         const subs = subtasks.map((t) => ({ title: t }));
         const r = await create.mutateAsync({ ...base, date, subtasks: subs });
-        toast('Tarefa criada');
+        toast('Lembrete criado');
         onClose();
         void r;
       } else {
@@ -111,7 +112,7 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
         // em "todas", a data da série não muda pela data de uma ocorrência
         const changes = wasRecurring && s === 'all' ? base : { ...base, date };
         await update.mutateAsync({ task: initial!, changes, scope: s });
-        toast('Tarefa atualizada');
+        toast('Lembrete atualizado');
         onClose();
       }
     } catch (e) {
@@ -130,18 +131,18 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
   return (
     <>
       <Modal
-        title={editing ? 'Editar tarefa' : 'Nova tarefa'}
+        title={editing ? 'Editar lembrete' : 'Nova lembrança'}
         onClose={() => (editing && initial ? (onClose(), openView(initial)) : onClose())}
         footer={
           <>
             <button className="btn grow" onClick={onClose}>Cancelar</button>
-            <button className="btn primary grow" onClick={onSave} disabled={busy}>{busy ? 'Salvando…' : editing ? 'Salvar' : 'Criar tarefa'}</button>
+            <button className="btn primary grow" onClick={onSave} disabled={busy}>{busy ? 'Salvando…' : editing ? 'Salvar' : 'Adicionar'}</button>
           </>
         }
       >
         <form className="sheet-body" onSubmit={(e) => { e.preventDefault(); onSave(); }}>
           <div className="field">
-            <input className="input" style={{ height: 48, fontSize: 17, fontWeight: 550 }} placeholder="O que você precisa fazer?" value={title} autoFocus={!editing}
+            <input className="input" style={{ height: 48, fontSize: 17, fontWeight: 550 }} placeholder="Título" value={title} autoFocus={!editing}
               onChange={(e) => setTitle(e.target.value)} maxLength={200} aria-label="Título" />
           </div>
           <div className="field">
@@ -189,10 +190,12 @@ export function TaskForm({ initial, preset, onClose }: { initial?: Occurrence; p
           </div>
 
           <div className="field">
-            <span className="label">Prioridade</span>
-            <div className="seg" role="radiogroup">
-              {(['low', 'medium', 'high', 'urgent'] as Priority[]).map((p) => (
-                <button type="button" key={p} className={priority === p ? 'on' : ''} onClick={() => setPriority(p)} role="radio" aria-checked={priority === p}>{PRIORITY_LABEL[p]}</button>
+            <span className="label">Urgência</span>
+            <div className="lvl-pick" role="radiogroup" aria-label="Urgência">
+              {LEVELS.map((l) => (
+                <button type="button" key={l.n} className={level === l.n ? 'on' : ''} style={{ ['--lc' as any]: l.color }} onClick={() => setLevel(l.n)} role="radio" aria-checked={level === l.n}>
+                  <b>{l.mark}</b>{l.n} · {l.label}
+                </button>
               ))}
             </div>
           </div>

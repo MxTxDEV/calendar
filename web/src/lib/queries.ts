@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
-import type { Category, Dashboard, Occurrence, Scope, Settings, Status, TaskInput, User } from './types';
+import type { Category, Dashboard, Occurrence, RemindersData, Scope, Settings, Status, TaskInput, User } from './types';
 
 export const useMe = () =>
   useQuery({
@@ -21,6 +21,8 @@ const live = { refetchOnWindowFocus: true, refetchInterval: 60_000 } as const;
 
 export const useDashboard = () => useQuery({ queryKey: ['dashboard'], queryFn: () => api<Dashboard>('/dashboard'), ...live });
 
+export const useReminders = () => useQuery({ queryKey: ['reminders'], queryFn: () => api<RemindersData>('/reminders'), ...live });
+
 export const useOccurrences = (from: string, to: string) =>
   useQuery({
     queryKey: ['occ', from, to],
@@ -31,7 +33,7 @@ export const useOccurrences = (from: string, to: string) =>
 
 function useRefresh() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: ['occ'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['search'] })]);
+  return () => Promise.all([qc.invalidateQueries({ queryKey: ['occ'] }), qc.invalidateQueries({ queryKey: ['dashboard'] }), qc.invalidateQueries({ queryKey: ['reminders'] })]);
 }
 
 const occParam = (o: Occurrence) => (o.recurring ? o.originalDate : undefined);
@@ -96,6 +98,7 @@ export function useSettingsMutation() {
       qc.setQueryData(['settings'], r.settings);
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['occ'] });
+      qc.invalidateQueries({ queryKey: ['reminders'] });
     },
   });
 }
@@ -112,6 +115,7 @@ export function useCategoryMutations() {
         onSuccess();
         qc.invalidateQueries({ queryKey: ['occ'] });
         qc.invalidateQueries({ queryKey: ['dashboard'] });
+        qc.invalidateQueries({ queryKey: ['reminders'] });
       },
     }),
   };

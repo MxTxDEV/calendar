@@ -4,7 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Layout } from './components/Layout';
 import { AuthPage } from './pages/Auth';
 import { CalendarPage } from './pages/Calendar';
-import { DashboardPage } from './pages/Dashboard';
+import { HomePage } from './pages/Home';
+import { ListPage } from './pages/ListPage';
 import { NotificationsPage } from './pages/Notifications';
 import { SettingsPage } from './pages/Settings';
 import { setUnauthorizedHandler } from './lib/api';
@@ -24,7 +25,8 @@ export function App() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<DashboardPage />} />
+        <Route index element={<HomePage />} />
+        <Route path="lista/:id" element={<ListPage />} />
         <Route path="calendario" element={<CalendarPage />} />
         <Route path="notificacoes" element={<NotificationsPage />} />
         <Route path="configuracoes" element={<SettingsPage />} />
