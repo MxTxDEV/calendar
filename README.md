@@ -9,6 +9,10 @@ Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **age
 - **Tudo avisa:** todo lembrete notifica na hora (e antes, se configurado); sem horário, às 09:00 do dia. Mais o resumo diário (07:00) e o semanal (segunda 07:00).
 - **Listas inteligentes:** Hoje, Agendados, Todos, Urgentes e Concluídos, além das suas listas coloridas.
 - **Agenda:** dia, semana (grade de horários) e mês.
+- **Google Calendar (MyDay → Google):** em *Ajustes › Google Calendar* o dono cola as credenciais OAuth criadas no Google Cloud (passo a passo na própria tela) e toca em *Conectar*.
+  O app cria um calendário **“MyDay”** na sua conta (permissão mínima `calendar.app.created`: ele só enxerga o que criou) e mantém os eventos sincronizados:
+  criar, editar, concluir (✓), reagendar, excluir e recorrências (RRULE + exceções). Cor do evento pela urgência; os avisos continuam por conta do MyDay.
+  A sincronização roda logo após cada alteração e, como rede de segurança, a cada minuto pelo agendador.
 
 PWA instalável com calendário (dia/semana/mês), tarefas com recorrência, subtarefas, categorias, dashboard e
 **notificações Web Push reais** (resumo diário, resumo semanal e lembretes) enviadas pelo servidor — o app não

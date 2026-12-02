@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Bell, LogOut, Monitor, Moon, Pencil, Plus, Send, Sun, Trash2, Smartphone } from 'lucide-react';
 import { ConfirmDialog, Modal } from '../components/Modal';
+import { GoogleCard } from '../components/GoogleCard';
 import { api, ApiError } from '../lib/api';
 import { CATEGORY_COLORS, CATEGORY_ICONS, CategoryIcon } from '../lib/category-icons';
 import { reminderLabel } from '../lib/dates';
@@ -150,6 +151,8 @@ export function SettingsPage() {
         <button className="btn sm" onClick={() => setEditingCat('new')}><Plus size={14} /> Nova</button>
       </div>
       <CategoryList onEdit={setEditingCat} />
+
+      <GoogleCard />
 
       <h2 style={{ margin: '28px 0 10px' }}>Dispositivos conectados</h2>
       <div className="card set-group">

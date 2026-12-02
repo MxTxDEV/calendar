@@ -2,6 +2,7 @@ import { DateTime } from 'luxon';
 import { pool, query } from '../db/pool.js';
 import { listOccurrences, listOverdue } from '../lib/occurrences.js';
 import { addDays, localInstant, nowIn } from '../lib/time.js';
+import { syncPending } from '../google/sync.js';
 import { mapSettings, type Settings } from '../routes/settings.js';
 import { dailySummary, reminderMessage, weeklySummary } from './messages.js';
 import { pushEnabled, sendToUser, type SendResult } from './push.js';
@@ -129,7 +130,9 @@ export async function getUserForNotify(userId: string): Promise<UserRow | null> 
 
 /** Uma rodada do agendador. Idempotente: pode ser executada várias vezes no mesmo minuto. */
 export async function runTick(now: Date = new Date()) {
-  if (!pushEnabled()) return { users: 0 };
+  // sincronização com o Google Calendar (independe de push estar configurado)
+  const google = await syncPending().catch((e) => { console.error('[scheduler] google', e); return 0; });
+  if (!pushEnabled()) return { users: 0, google };
   const users = await usersToNotify();
   for (const user of users) {
     for (const job of [sendDailySummary, sendWeeklySummary, sendDueReminders] as const) {
@@ -140,7 +143,7 @@ export async function runTick(now: Date = new Date()) {
       }
     }
   }
-  return { users: users.length };
+  return { users: users.length, google };
 }
 
 let timer: NodeJS.Timeout | null = null;

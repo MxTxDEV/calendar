@@ -11,6 +11,9 @@ import { authRouter } from './routes/auth.js';
 import { categoriesRouter } from './routes/categories.js';
 import { cronRouter } from './routes/cron.js';
 import { dashboardRouter } from './routes/dashboard.js';
+import { googleRouter } from './routes/google.js';
+import { scheduleSync } from './google/sync.js';
+import { waitUntil } from '@vercel/functions';
 import { pushRouter } from './routes/push.js';
 import { remindersRouter } from './routes/reminders.js';
 import { settingsRouter } from './routes/settings.js';
@@ -51,6 +54,20 @@ export function createApp() {
   api.use(requireJsonForMutations);
   api.use(loadUser);
 
+  // Qualquer alteração de dados reconcilia com o Google Calendar (em segundo plano, se estiver conectado)
+  api.use((req, res, next) => {
+    if (req.method === 'GET' || req.method === 'HEAD' || req.path.startsWith('/google') || req.path.startsWith('/auth') || req.path.startsWith('/push')) return next();
+    let done: () => void = () => {};
+    const pending = new Promise<void>((r) => (done = r));
+    try { waitUntil(pending); } catch { /* fora da Vercel o processo continua vivo */ }
+    res.on('finish', () => {
+      if (res.statusCode < 400 && req.user) void scheduleSync(req.user.id).finally(done);
+      else done();
+    });
+    res.on('close', done);
+    next();
+  });
+
   api.get('/health', async (_req, res) => {
     await pool.query('SELECT 1');
     res.json({ ok: true, time: new Date().toISOString() });
@@ -59,6 +76,7 @@ export function createApp() {
   // endpoint do agendador: autenticado por CRON_SECRET (não usa sessão de usuário)
   api.use('/cron', cronRouter);
   api.use('/auth', authRouter);
+  api.use('/google', googleRouter);
   api.use('/push', (req, res, next) => (req.path === '/public-key' ? next() : requireAuth(req, res, next)), pushRouter);
   api.use('/categories', requireAuth, categoriesRouter);
   api.use('/settings', requireAuth, settingsRouter);

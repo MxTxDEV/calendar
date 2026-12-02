@@ -30,6 +30,7 @@ export const config = {
         process.env.POSTGRES_PRISMA_URL ??
         'postgres://myday:myday@localhost:5432/myday',
   serverless: !!process.env.VERCEL,
+  google: { clientId: process.env.GOOGLE_CLIENT_ID ?? '', clientSecret: process.env.GOOGLE_CLIENT_SECRET ?? '' },
   /** Segredo para o endpoint /api/cron/tick (chamado por Vercel Cron ou um agendador externo) */
   cronSecret: process.env.CRON_SECRET ?? '',
   databaseSsl: bool(process.env.DATABASE_SSL, false),
