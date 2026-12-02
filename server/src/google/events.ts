@@ -92,7 +92,7 @@ export async function buildDesired(userId: string, tz: string, today: string, ap
   const from = addDays(today, -30);
   const to = addDays(today, 400);
   const { rows: tasks } = await query<TaskRow>(
-    `SELECT * FROM tasks WHERE user_id = $1 AND (
+    `SELECT * FROM tasks WHERE user_id = $1 AND source IS NULL AND (
        (recurrence IS NULL AND date BETWEEN $2 AND $3)
        OR (recurrence IS NOT NULL AND date <= $3 AND (recurrence->>'until' IS NULL OR (recurrence->>'until')::date >= $2)))`,
     [userId, from, to],

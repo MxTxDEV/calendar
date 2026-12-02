@@ -11,7 +11,7 @@ interface Status {
   owner: boolean;
   redirectUri: string;
   connected: boolean;
-  account: { email: string | null; status: 'ok' | 'needs_reauth' | 'error'; syncAllDay: boolean; lastSyncAt: string | null; lastError: string | null } | null;
+  account: { email: string | null; status: 'ok' | 'needs_reauth' | 'error'; syncAllDay: boolean; canImport: boolean; lastSyncAt: string | null; lastError: string | null } | null;
 }
 
 export function GoogleCard() {
@@ -24,6 +24,7 @@ export function GoogleCard() {
   const [clientSecret, setClientSecret] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmOff, setConfirmOff] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // retorno do Google (?google=ok | erro)
   useEffect(() => {
@@ -113,6 +114,15 @@ export function GoogleCard() {
               <button type="button" role="switch" aria-checked={a!.syncAllDay} aria-label="Sincronizar lembretes sem horário" className="switch"
                 onClick={async () => { try { await api('/google/settings', { method: 'PATCH', body: { syncAllDay: !a!.syncAllDay } }); await refresh(); } catch (e) { fail(e); } }} />
             </div>
+            <div className="set-row">
+              <div className="info">
+                <div style={{ fontWeight: 550 }}>Importar eventos que já estão no Google</div>
+                <div className="small muted">{a!.canImport ? 'Traz de hoje até 12 meses à frente, inclusive repetições.' : 'Precisa de uma permissão extra, só de leitura, para ver seus calendários.'}</div>
+              </div>
+              {a!.canImport
+                ? <button className="btn sm" onClick={() => setImporting(true)}>Importar…</button>
+                : <button className="btn sm primary" onClick={connect} disabled={busy}>Autorizar leitura</button>}
+            </div>
             <div className="set-row" style={{ flexWrap: 'wrap', justifyContent: 'flex-start' }}>
               {needsReauth && <button className="btn primary sm" onClick={connect} disabled={busy}>Reconectar</button>}
               <button className="btn sm" onClick={syncNow} disabled={busy || needsReauth}>Sincronizar agora</button>
@@ -146,6 +156,8 @@ export function GoogleCard() {
         {!s.owner && !s.configured && <div className="set-row"><span className="small muted">Apenas o dono da instalação pode configurar o Google Calendar.</span></div>}
       </div>
 
+      {importing && <ImportDialog onClose={() => setImporting(false)} />}
+
       {confirmOff && (
         <Modal title="Desconectar o Google Calendar?" onClose={() => setConfirmOff(false)}>
           <div className="sheet-body">
@@ -158,5 +170,68 @@ export function GoogleCard() {
         </Modal>
       )}
     </>
+  );
+}
+
+interface Cal { id: string; name: string; primary: boolean; color: string | null }
+interface ImportResult { imported: number; series: number; expanded: number; skippedExisting: number; skippedOther: number; calendars: number }
+
+function ImportDialog({ onClose }: { onClose: () => void }) {
+  const qc = useQueryClient();
+  const { toast } = useUI();
+  const { data, error, isLoading } = useQuery({ queryKey: ['google-calendars'], queryFn: () => api<{ calendars: Cal[] }>('/google/calendars').then((r) => r.calendars), retry: false });
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<ImportResult | null>(null);
+  const [err, setErr] = useState('');
+
+  const selected = picked ?? (data ?? []).filter((c) => c.primary).map((c) => c.id);
+  const toggle = (id: string) => setPicked(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+
+  async function run() {
+    setBusy(true); setErr('');
+    try {
+      const r = await api<{ result: ImportResult }>('/google/import', { method: 'POST', body: { calendarIds: selected } });
+      setResult(r.result);
+      for (const k of ['reminders', 'occ', 'dashboard', 'categories']) qc.invalidateQueries({ queryKey: [k] });
+      toast(r.result.imported ? `${r.result.imported} importados do Google Calendar` : 'Nada novo para importar');
+    } catch (e) {
+      setErr(e instanceof ApiError ? e.message : 'Não foi possível importar.');
+    } finally { setBusy(false); }
+  }
+
+  return (
+    <Modal title="Importar do Google Calendar" onClose={onClose}
+      footer={result ? <button className="btn primary grow" onClick={onClose}>Concluir</button> : (
+        <><button className="btn grow" onClick={onClose}>Cancelar</button>
+          <button className="btn primary grow" onClick={run} disabled={busy || !selected.length}>{busy ? 'Importando…' : 'Importar'}</button></>)}>
+      <div className="sheet-body">
+        {result ? (
+          <div className="col" style={{ gap: 10 }}>
+            <p><b>{result.imported}</b> {result.imported === 1 ? 'lembrete importado' : 'lembretes importados'}{result.series ? <>, sendo <b>{result.series}</b> {result.series === 1 ? 'repetição' : 'repetições'}</> : null}.</p>
+            {result.expanded > 0 && <p className="small muted">{result.expanded} ocorrências de eventos repetitivos complexos foram trazidas como lembretes avulsos dos próximos 90 dias.</p>}
+            {result.skippedExisting > 0 && <p className="small muted">{result.skippedExisting} já tinham sido importados antes.</p>}
+            {result.skippedOther > 0 && <p className="small muted">{result.skippedOther} ignorados (recusados, cancelados ou fora do período).</p>}
+            <p className="small">Eles estão na lista <b>“Google Calendar”</b>, na tela Lembretes. Já recebem notificações. Não são reenviados ao calendário MyDay, para você não ver tudo em dobro.</p>
+          </div>
+        ) : isLoading ? <div className="skeleton" style={{ height: 120 }} />
+        : error ? <p className="error-text">{error instanceof ApiError ? error.message : 'Não foi possível listar seus calendários.'}</p>
+        : (
+          <>
+            <p className="small muted">Escolha de quais calendários trazer os eventos (de hoje até 12 meses à frente). Dá para importar de novo depois: o que já veio não duplica.</p>
+            <div className="group">
+              {(data ?? []).map((c) => (
+                <label key={c.id} className="list-row" style={{ cursor: 'pointer' }}>
+                  <input type="checkbox" checked={selected.includes(c.id)} onChange={() => toggle(c.id)} style={{ width: 20, height: 20 }} />
+                  <span className="dot" style={{ background: c.color ?? 'var(--accent)' }} />
+                  <span className="name" style={{ fontSize: 16 }}>{c.name}{c.primary ? ' (principal)' : ''}</span>
+                </label>
+              ))}
+            </div>
+            {err && <p className="error-text" role="alert">{err}</p>}
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }

@@ -2,7 +2,9 @@ import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import { decrypt, encrypt } from '../lib/crypto.js';
 
-export const SCOPES = ['openid', 'email', 'https://www.googleapis.com/auth/calendar.app.created'];
+export const SCOPE_APP = 'https://www.googleapis.com/auth/calendar.app.created';
+export const SCOPE_READ = 'https://www.googleapis.com/auth/calendar.readonly';
+export const SCOPES = ['openid', 'email', SCOPE_APP, SCOPE_READ];
 
 const urls = () => ({
   auth: process.env.GOOGLE_AUTH_URL ?? 'https://accounts.google.com/o/oauth2/v2/auth',

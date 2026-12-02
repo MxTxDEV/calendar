@@ -13,6 +13,9 @@ Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **age
   O app cria um calendário **“MyDay”** na sua conta (permissão mínima `calendar.app.created`: ele só enxerga o que criou) e mantém os eventos sincronizados:
   criar, editar, concluir (✓), reagendar, excluir e recorrências (RRULE + exceções). Cor do evento pela urgência; os avisos continuam por conta do MyDay.
   A sincronização roda logo após cada alteração e, como rede de segurança, a cada minuto pelo agendador.
+- **Importar do Google Calendar (Google → MyDay):** com a permissão extra de leitura (`calendar.readonly`), *Ajustes › Google Calendar › Importar…* traz os eventos de hoje até 12 meses à frente
+  dos calendários escolhidos. Repetições simples (diária/semanal/mensal/anual) viram lembretes repetidos, com cancelamentos e remarcações como exceções; regras complexas viram
+  ocorrências avulsas dos próximos 90 dias. Os importados vão para a lista “Google Calendar”, não duplicam se importar de novo e **não são reenviados** ao calendário MyDay.
 
 PWA instalável com calendário (dia/semana/mês), tarefas com recorrência, subtarefas, categorias, dashboard e
 **notificações Web Push reais** (resumo diário, resumo semanal e lembretes) enviadas pelo servidor — o app não

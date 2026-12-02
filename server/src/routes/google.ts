@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { config } from '../config.js';
 import { query } from '../db/pool.js';
 import {
-  SCOPES, GoogleError, emailFromIdToken, exchangeCode, forgetToken, gcal, getCredentials, googleUrls, redirectUri, revokeToken, saveCredentials,
+  SCOPE_APP, SCOPE_READ, SCOPES, GoogleError, emailFromIdToken, exchangeCode, forgetToken, gcal, getCredentials, googleUrls, redirectUri, revokeToken, saveCredentials,
 } from '../google/client.js';
+import { importFromGoogle, listCalendars } from '../google/import.js';
 import { scheduleSync, syncUser } from '../google/sync.js';
 import { encrypt } from '../lib/crypto.js';
 import { HttpError } from '../lib/errors.js';
@@ -38,7 +39,7 @@ googleRouter.get('/status', requireAuth, async (req, res) => {
   const uid = userId(req);
   const creds = await getCredentials();
   const { rows } = await query(
-    `SELECT email, calendar_id, status, sync_allday, last_sync_at, last_error FROM google_accounts WHERE user_id = $1`,
+    `SELECT email, calendar_id, status, sync_allday, can_import, last_sync_at, last_error FROM google_accounts WHERE user_id = $1`,
     [uid],
   );
   const a = rows[0];
@@ -48,7 +49,7 @@ googleRouter.get('/status', requireAuth, async (req, res) => {
     redirectUri: redirectUri(origin(req)),
     connected: !!a,
     account: a
-      ? { email: a.email, status: a.status, syncAllDay: a.sync_allday, lastSyncAt: a.last_sync_at, lastError: a.last_error }
+      ? { email: a.email, status: a.status, syncAllDay: a.sync_allday, canImport: a.can_import, lastSyncAt: a.last_sync_at, lastError: a.last_error }
       : null,
   });
 });
@@ -93,7 +94,7 @@ googleRouter.get('/callback', async (req, res) => {
       return back('google=erro&msg=' + encodeURIComponent('O Google não enviou a autorização permanente. Remova o acesso do MyDay em myaccount.google.com/permissions e tente de novo.'));
     }
     // o Google permite desmarcar permissões na tela de autorização
-    if (tokens.scope && !tokens.scope.includes('calendar.app.created')) {
+    if (tokens.scope && !tokens.scope.includes(SCOPE_APP)) {
       return back('google=erro&msg=' + encodeURIComponent('Você não marcou a permissão do Google Calendar. Tente de novo e deixe marcada a caixa “Ver e editar calendários secundários que você criou com este app”.'));
     }
     const uid = req.user.id;
@@ -116,11 +117,11 @@ googleRouter.get('/callback', async (req, res) => {
       await query('DELETE FROM google_event_map WHERE user_id = $1', [uid]);
     }
     await query(
-      `INSERT INTO google_accounts (user_id, email, refresh_token_enc, calendar_id, status, sync_dirty)
-       VALUES ($1, $2, $3, $4, 'ok', true)
+      `INSERT INTO google_accounts (user_id, email, refresh_token_enc, calendar_id, status, sync_dirty, can_import)
+       VALUES ($1, $2, $3, $4, 'ok', true, $5)
        ON CONFLICT (user_id) DO UPDATE SET email = EXCLUDED.email, refresh_token_enc = EXCLUDED.refresh_token_enc,
-         calendar_id = EXCLUDED.calendar_id, status = 'ok', last_error = NULL, sync_dirty = true`,
-      [uid, emailFromIdToken(tokens.id_token) ?? null, encrypt(tokens.refresh_token), calendarId],
+         calendar_id = EXCLUDED.calendar_id, status = 'ok', last_error = NULL, sync_dirty = true, can_import = EXCLUDED.can_import`,
+      [uid, emailFromIdToken(tokens.id_token) ?? null, encrypt(tokens.refresh_token), calendarId, !!tokens.scope?.includes(SCOPE_READ)],
     );
     forgetToken(uid);
     await syncUser(uid); // envia tudo agora; o que sobrar (muitos eventos) segue no agendador
@@ -167,4 +168,26 @@ googleRouter.post('/disconnect', requireAuth, async (req, res) => {
     await query('DELETE FROM google_event_map WHERE user_id = $1', [uid]);
   }
   res.json({ ok: true });
+});
+
+/** Calendários do Google que podem ser importados (exige a permissão de leitura). */
+googleRouter.get('/calendars', requireAuth, async (req, res) => {
+  try {
+    res.json({ calendars: await listCalendars(userId(req)) });
+  } catch (e) {
+    if (e instanceof GoogleError) throw new HttpError(e.status === 403 || e.status === 400 ? e.status : 502, e.message, 'google_error');
+    throw e;
+  }
+});
+
+const importSchema = z.object({ calendarIds: z.array(z.string().min(1).max(300)).min(1, 'Escolha ao menos um calendário.').max(20) });
+
+googleRouter.post('/import', requireAuth, async (req, res) => {
+  const { calendarIds } = importSchema.parse(req.body);
+  try {
+    res.json({ result: await importFromGoogle(userId(req), calendarIds) });
+  } catch (e) {
+    if (e instanceof GoogleError) throw new HttpError(e.status === 403 || e.status === 400 ? e.status : 502, e.message, 'google_error');
+    throw e;
+  }
 });
