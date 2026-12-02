@@ -56,7 +56,7 @@ export function createApp() {
 
   // Qualquer alteração de dados reconcilia com o Google Calendar (em segundo plano, se estiver conectado)
   api.use((req, res, next) => {
-    if (req.method === 'GET' || req.method === 'HEAD' || req.path.startsWith('/google') || req.path.startsWith('/auth') || req.path.startsWith('/push')) return next();
+    if (req.method === 'GET' || req.method === 'HEAD' || req.path.startsWith('/google') || req.path.startsWith('/auth') || req.path.startsWith('/push') || req.path === '/reminders/parse') return next();
     let done: () => void = () => {};
     const pending = new Promise<void>((r) => (done = r));
     try { waitUntil(pending); } catch { /* fora da Vercel o processo continua vivo */ }

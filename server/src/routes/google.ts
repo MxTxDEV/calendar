@@ -92,6 +92,10 @@ googleRouter.get('/callback', async (req, res) => {
     if (!tokens.refresh_token) {
       return back('google=erro&msg=' + encodeURIComponent('O Google não enviou a autorização permanente. Remova o acesso do MyDay em myaccount.google.com/permissions e tente de novo.'));
     }
+    // o Google permite desmarcar permissões na tela de autorização
+    if (tokens.scope && !tokens.scope.includes('calendar.app.created')) {
+      return back('google=erro&msg=' + encodeURIComponent('Você não marcou a permissão do Google Calendar. Tente de novo e deixe marcada a caixa “Ver e editar calendários secundários que você criou com este app”.'));
+    }
     const uid = req.user.id;
     const settings = await getSettings(uid);
     const existing = await query('SELECT calendar_id FROM google_accounts WHERE user_id = $1', [uid]);
@@ -102,7 +106,12 @@ googleRouter.get('/callback', async (req, res) => {
     }
     if (!calendarId) {
       const c = await gcal(tokens.access_token, 'POST', '/calendars', { summary: 'MyDay', description: 'Compromissos do app MyDay', timeZone: settings.timezone });
-      if (c.status >= 300) throw new GoogleError(c.status, c.json?.error?.message ?? 'Não foi possível criar o calendário MyDay.');
+      if (c.status >= 300) {
+        const m = String(c.json?.error?.message ?? '');
+        if (/has not been used|is disabled/i.test(m)) throw new GoogleError(c.status, 'A Google Calendar API ainda não está ativada neste projeto (ou ainda está propagando). Ative em APIs e serviços > Biblioteca, espere 1–2 minutos e tente de novo.');
+        if (/insufficient authentication scopes/i.test(m)) throw new GoogleError(c.status, 'Faltou a permissão do Google Calendar. Tente de novo e marque a caixa de permissão do calendário na tela do Google.');
+        throw new GoogleError(c.status, m || 'Não foi possível criar o calendário MyDay.');
+      }
       calendarId = c.json.id as string;
       await query('DELETE FROM google_event_map WHERE user_id = $1', [uid]);
     }

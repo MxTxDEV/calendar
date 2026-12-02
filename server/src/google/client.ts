@@ -44,7 +44,7 @@ export function redirectUri(origin: string) {
   return `${base.replace(/\/$/, '')}/api/google/callback`;
 }
 
-interface TokenResponse { access_token: string; refresh_token?: string; id_token?: string; expires_in: number }
+export interface TokenResponse { access_token: string; refresh_token?: string; id_token?: string; scope?: string; expires_in: number }
 
 async function tokenRequest(params: Record<string, string>): Promise<TokenResponse> {
   const creds = await getCredentials();

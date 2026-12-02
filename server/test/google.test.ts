@@ -83,10 +83,10 @@ async function connect(agent: any) {
 
 describe('rrule', () => {
   it('converte as regras do MyDay', () => {
-    expect(rrule({ freq: 'daily', interval: 1, until: null, count: null }, '2026-12-01', true, 'America/Sao_Paulo')).toBe('RRULE:FREQ=DAILY');
+    expect(rrule({ freq: 'daily', interval: 1, byWeekday: undefined, until: null, count: null }, '2026-12-01', true, 'America/Sao_Paulo')).toBe('RRULE:FREQ=DAILY');
     expect(rrule({ freq: 'weekly', interval: 2, byWeekday: [1, 3], until: null, count: 5 }, '2026-12-01', true, 'America/Sao_Paulo')).toBe('RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=5');
-    expect(rrule({ freq: 'monthly', interval: 1, until: '2027-01-10', count: null }, '2026-12-05', false, 'America/Sao_Paulo')).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=5;UNTIL=20270110');
-    expect(rrule({ freq: 'daily', interval: 1, until: '2027-01-10', count: null }, '2026-12-05', true, 'America/Sao_Paulo')).toBe('RRULE:FREQ=DAILY;UNTIL=20270111T025959Z');
+    expect(rrule({ freq: 'monthly', interval: 1, byWeekday: undefined, until: '2027-01-10', count: null }, '2026-12-05', false, 'America/Sao_Paulo')).toBe('RRULE:FREQ=MONTHLY;BYMONTHDAY=5;UNTIL=20270110');
+    expect(rrule({ freq: 'daily', interval: 1, byWeekday: undefined, until: '2027-01-10', count: null }, '2026-12-05', true, 'America/Sao_Paulo')).toBe('RRULE:FREQ=DAILY;UNTIL=20270111T025959Z');
   });
 });
 
@@ -215,5 +215,29 @@ describe('Google Calendar', () => {
     // o dono é a conta mais antiga; as demais não configuram credenciais
     expect((await other.agent.post('/api/google/credentials').send({ clientId: 'x'.repeat(20), clientSecret: 'y'.repeat(20) })).status).toBe(403);
     expect((await (await import('supertest')).default((await import('./helpers.js')).app).post('/api/google/connect').send({})).status).toBe(401);
+  });
+});
+
+describe('autorização incompleta', () => {
+  it('avisa quando o usuário desmarca a permissão do calendário', async () => {
+    const { agent } = await newUser();
+    const orig = process.env.GOOGLE_TOKEN_URL;
+    // servidor de token que devolve um escopo sem calendário
+    const tokenOnly = http.createServer((req, res) => {
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ access_token: 'at-123', refresh_token: 'rt', scope: 'openid email', expires_in: 3600 }));
+    });
+    await new Promise<void>((r) => tokenOnly.listen(0, '127.0.0.1', r));
+    process.env.GOOGLE_TOKEN_URL = `http://127.0.0.1:${(tokenOnly.address() as AddressInfo).port}/token`;
+    try {
+      const c = await agent.post('/api/google/connect').send({});
+      const state = new URL(c.body.url).searchParams.get('state')!;
+      const cb = await agent.get(`/api/google/callback?code=abc&state=${encodeURIComponent(state)}`);
+      expect(decodeURIComponent(cb.headers.location)).toContain('Você não marcou a permissão do Google Calendar');
+      expect((await agent.get('/api/google/status')).body.connected).toBe(false);
+    } finally {
+      process.env.GOOGLE_TOKEN_URL = orig;
+      tokenOnly.close();
+    }
   });
 });

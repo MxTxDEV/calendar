@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { attachDatabasePool } from '@vercel/functions';
 import { config } from '../config.js';
 
 // DATE e TIME voltam como string (sem conversão de fuso pelo driver)
@@ -10,7 +11,15 @@ export const pool = new pg.Pool({
   ssl: config.databaseSsl ? { rejectUnauthorized: false } : undefined,
   max: config.serverless ? 3 : 10,
   idleTimeoutMillis: config.serverless ? 10_000 : 30_000,
+  // evita ficar pendurado em conexões mortas (função congelada/retomada na Vercel)
+  connectionTimeoutMillis: 10_000,
+  query_timeout: 20_000,
+  keepAlive: true,
 });
+// na Vercel, libera as conexões ociosas antes de a função ser suspensa
+if (config.serverless) {
+  try { attachDatabasePool(pool); } catch { /* ambiente sem suporte */ }
+}
 
 pool.on('error', (err) => console.error('[db] erro inesperado no pool', err));
 
