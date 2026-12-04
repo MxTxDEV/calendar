@@ -15,6 +15,7 @@ import { dashboardRouter } from './routes/dashboard.js';
 import { googleRouter } from './routes/google.js';
 import { scheduleSync } from './google/sync.js';
 import { waitUntil } from '@vercel/functions';
+import { prospectRouter } from './routes/prospect.js';
 import { pushRouter } from './routes/push.js';
 import { remindersRouter } from './routes/reminders.js';
 import { settingsRouter } from './routes/settings.js';
@@ -85,6 +86,7 @@ export function createApp() {
   api.use('/systems', requireAuth, systemsRouter);
   api.use('/finance', requireAuth, financeRouter);
   api.use('/workflows', requireAuth, workflowsRouter);
+  api.use('/prospect', requireAuth, prospectRouter);
   api.use('/settings', requireAuth, settingsRouter);
   api.use('/dashboard', requireAuth, dashboardRouter);
   api.use('/reminders', requireAuth, remindersRouter);
