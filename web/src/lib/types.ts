@@ -25,6 +25,7 @@ export interface Occurrence {
   description: string;
   notes: string;
   categoryId: string | null;
+  clientId?: string | null;
   priority: Priority;
   level: Level;
   status: Status;
@@ -96,4 +97,25 @@ export interface Draft {
   reminders: number[];
   categoryId: string | null;
   found: { date: boolean; time: boolean; level: boolean; recurrence: boolean; category: boolean; reminders: boolean };
+}
+
+export type SystemStatus = 'lead' | 'building' | 'active' | 'paused' | 'cancelled';
+
+export interface Client {
+  id: string; name: string; phone: string | null; email: string | null; company: string | null; notes: string; status: 'active' | 'inactive';
+  mrr: number; systemsCount: number; activeSystems: number; nextFollowup: string | null;
+}
+
+export interface SystemRow {
+  id: string; clientId: string | null; clientName: string | null; name: string; status: SystemStatus;
+  monthlyValue: number; setupValue: number; setupDate: string | null; monthlyCost: number; billingStart: string | null; billingDay: number | null;
+  url: string | null; notes: string;
+}
+
+export interface FinanceSummary {
+  mrr: number; annual: number; cost: number; profit: number; building: number; leads: number;
+  activeSystems: number; activeClients: number; averageTicket: number; clientsTotal: number; clientsActive: number;
+  byStatus: Record<SystemStatus, number>;
+  forecast: { month: string; recurring: number; setup: number; total: number; cost: number; net: number }[];
+  forecastTotal: number;
 }

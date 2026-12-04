@@ -9,6 +9,11 @@ Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **age
 - **Tudo avisa:** todo lembrete notifica na hora (e antes, se configurado); sem horário, às 09:00 do dia. Mais o resumo diário (07:00) e o semanal (segunda 07:00).
 - **Listas inteligentes:** Hoje, Agendados, Todos, Urgentes e Concluídos, além das suas listas coloridas.
 - **Agenda:** dia, semana (grade de horários) e mês.
+- **Financeiro:** cadastro de clientes (só o nome é obrigatório; telefone, empresa, e-mail e notas são opcionais), sistemas vendidos com valor mensal, implantação (valor único), custo,
+  início/dia da cobrança e andamento (Proposta, Em desenvolvimento, No ar, Pausado, Cancelado). O resumo mostra faturamento mensal, projeção anual, ticket médio, lucro após custos,
+  previsão mês a mês (12 meses) e um simulador (“e se eu fechar mais N sistemas?”). O **pós-venda** cria lembretes na agenda ligados ao cliente (3/7/15/30/90 dias ou data livre), com notificação.
+- **Fluxos:** quadro branco com 27 ícones (dinheiro, pessoa, página de vendas, anúncio, funil, despesa, investimento, lucro…), setas com “ímã”, texto nas setas, cores, zoom, tela cheia,
+  desfazer/refazer, salvamento automático e modelos prontos (“Do anúncio ao lucro”, “Entrega e pós-venda”).
 - **Google Calendar (MyDay → Google):** em *Ajustes › Google Calendar* o dono cola as credenciais OAuth criadas no Google Cloud (passo a passo na própria tela) e toca em *Conectar*.
   O app cria um calendário **“MyDay”** na sua conta (permissão mínima `calendar.app.created`: ele só enxerga o que criou) e mantém os eventos sincronizados:
   criar, editar, concluir (✓), reagendar, excluir e recorrências (RRULE + exceções). Cor do evento pela urgência; os avisos continuam por conta do MyDay.

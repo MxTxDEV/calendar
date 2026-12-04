@@ -437,3 +437,20 @@ input[type='date'], input[type='time'] { min-width: 0; }
 .flow-wrap, .flow-wrap * { user-select: none; -webkit-user-select: none; }
 .flow-wrap input { user-select: text; -webkit-user-select: text; }
 .fn-label { text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; }
+
+/* ============ Financeiro ============ */
+.fchart { display: flex; align-items: flex-end; gap: 4px; height: 190px; padding-top: 18px; }
+.fbar { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+.fbar-col { width: 100%; max-width: 30px; flex: 1; display: flex; flex-direction: column; justify-content: flex-end; border-radius: 6px 6px 2px 2px; overflow: hidden; background: var(--fill); }
+.fbar-rec { background: var(--accent); } .fbar-setup { background: var(--warn); }
+.fbar-val { font-size: 9px; color: var(--text-2); height: 14px; white-space: nowrap; }
+.fbar-lbl { font-size: 10px; color: var(--text-3); margin-top: 4px; white-space: nowrap; }
+@media (min-width: 700px) { .fbar-val { font-size: 11px; } .fbar-lbl { font-size: 12px; } }
+.list-row .ico b { font-size: 15px; }
+
+/* cartões de números */
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+@media (min-width: 700px) { .stats { grid-template-columns: repeat(4, 1fr); } }
+.stat { padding: 14px; min-width: 0; }
+.stat .num { font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; overflow-wrap: anywhere; }
+.stat .lbl { font-size: 12.5px; color: var(--text-2); margin-top: 4px; line-height: 1.25; }
