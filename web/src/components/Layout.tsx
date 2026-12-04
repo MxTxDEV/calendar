@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, ListChecks, Mic, Plus, Settings as SettingsIcon, Wallet, Workflow } from 'lucide-react';
+import { CalendarDays, ListChecks, Mic, Plus, Radar, Settings as SettingsIcon, Wallet, Workflow } from 'lucide-react';
 import { TaskDetail } from './TaskDetail';
 import { TaskForm } from './TaskForm';
 import { Toasts } from './Toasts';
@@ -14,6 +14,7 @@ const links = [
   { to: '/', label: 'Lembretes', icon: ListChecks, end: true },
   { to: '/calendario', label: 'Agenda', icon: CalendarDays },
   { to: '/financeiro', label: 'Financeiro', icon: Wallet },
+  { to: '/prospeccao', label: 'Prospecção', icon: Radar },
   { to: '/fluxos', label: 'Fluxos', icon: Workflow },
   { to: '/configuracoes', label: 'Ajustes', icon: SettingsIcon },
 ];

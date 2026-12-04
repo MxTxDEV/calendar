@@ -12,6 +12,11 @@ Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **age
 - **Financeiro:** cadastro de clientes (só o nome é obrigatório; telefone, empresa, e-mail e notas são opcionais), sistemas vendidos com valor mensal, implantação (valor único), custo,
   início/dia da cobrança e andamento (Proposta, Em desenvolvimento, No ar, Pausado, Cancelado). O resumo mostra faturamento mensal, projeção anual, ticket médio, lucro após custos,
   previsão mês a mês (12 meses) e um simulador (“e se eu fechar mais N sistemas?”). O **pós-venda** cria lembretes na agenda ligados ao cliente (3/7/15/30/90 dias ou data livre), com notificação.
+- **Prospecção:** busca empresas por segmento e região no **Google Maps (Places API)** e separa **quem tem site e quem não tem** (só Instagram/Facebook conta como “sem site”; sites gratuitos
+  aparecem como “site básico”), com **nota de oportunidade** (celular/WhatsApp, reputação, tipo de site). Leads com funil (novo → contatado → respondeu → reunião → fechado), **análise do site**
+  (HTTPS, celular, WhatsApp, rodapé desatualizado, lentidão) para usar como argumento, e conversão do lead em cliente (Financeiro). **Mensagens** com modelos editáveis e variáveis
+  (`{nome}`, `{cidade}`, `{oferta}`, `{preco}`, `{dicas}`…) e **fila de envio**: o WhatsApp abre com a mensagem pronta para cada cliente, um por vez (sem disparo em massa automático, que
+  bloqueia contas e fere a LGPD), com limite diário e opção “não quer receber”. Requer uma chave de API do Google Maps (Places API (New)) colada em *Prospecção › Buscar*; o app tem trava mensal de consultas.
 - **Fluxos:** quadro branco com 27 ícones (dinheiro, pessoa, página de vendas, anúncio, funil, despesa, investimento, lucro…), setas com “ímã”, texto nas setas, cores, zoom, tela cheia,
   desfazer/refazer, salvamento automático e modelos prontos (“Do anúncio ao lucro”, “Entrega e pós-venda”).
 - **Google Calendar (MyDay → Google):** em *Ajustes › Google Calendar* o dono cola as credenciais OAuth criadas no Google Cloud (passo a passo na própria tela) e toca em *Conectar*.

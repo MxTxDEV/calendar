@@ -8,6 +8,7 @@ import { ClientDetailPage } from './pages/ClientDetail';
 import { FinancePage } from './pages/Finance';
 import { FlowEditorPage, FlowsPage } from './pages/Flows';
 import { HomePage } from './pages/Home';
+import { ProspectPage } from './pages/Prospect';
 import { ListPage } from './pages/ListPage';
 import { NotificationsPage } from './pages/Notifications';
 import { SettingsPage } from './pages/Settings';
@@ -33,6 +34,7 @@ export function App() {
         <Route path="calendario" element={<CalendarPage />} />
         <Route path="financeiro" element={<FinancePage />} />
         <Route path="clientes/:id" element={<ClientDetailPage />} />
+        <Route path="prospeccao" element={<ProspectPage />} />
         <Route path="fluxos" element={<FlowsPage />} />
         <Route path="fluxos/:id" element={<FlowEditorPage />} />
         <Route path="notificacoes" element={<NotificationsPage />} />
