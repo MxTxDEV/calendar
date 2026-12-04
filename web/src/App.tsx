@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Layout } from './components/Layout';
 import { AuthPage } from './pages/Auth';
 import { CalendarPage } from './pages/Calendar';
+import { FlowEditorPage, FlowsPage } from './pages/Flows';
 import { HomePage } from './pages/Home';
 import { ListPage } from './pages/ListPage';
 import { NotificationsPage } from './pages/Notifications';
@@ -28,6 +29,8 @@ export function App() {
         <Route index element={<HomePage />} />
         <Route path="lista/:id" element={<ListPage />} />
         <Route path="calendario" element={<CalendarPage />} />
+        <Route path="fluxos" element={<FlowsPage />} />
+        <Route path="fluxos/:id" element={<FlowEditorPage />} />
         <Route path="notificacoes" element={<NotificationsPage />} />
         <Route path="configuracoes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

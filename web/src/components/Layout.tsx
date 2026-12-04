@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, ListChecks, Mic, Plus, Settings as SettingsIcon } from 'lucide-react';
+import { CalendarDays, ListChecks, Mic, Plus, Settings as SettingsIcon, Wallet, Workflow } from 'lucide-react';
 import { TaskDetail } from './TaskDetail';
 import { TaskForm } from './TaskForm';
 import { Toasts } from './Toasts';
@@ -13,6 +13,8 @@ import { syncSubscription } from '../lib/push';
 const links = [
   { to: '/', label: 'Lembretes', icon: ListChecks, end: true },
   { to: '/calendario', label: 'Agenda', icon: CalendarDays },
+  { to: '/financeiro', label: 'Financeiro', icon: Wallet },
+  { to: '/fluxos', label: 'Fluxos', icon: Workflow },
   { to: '/configuracoes', label: 'Ajustes', icon: SettingsIcon },
 ];
 
@@ -55,7 +57,7 @@ export function Layout() {
           </NavLink>
         ))}
       </aside>
-      <main className="main"><Outlet /></main>
+      <main className={`main ${loc.pathname.startsWith('/fluxos/') ? 'wide' : ''}`}><Outlet /></main>
       <nav className="tabbar" aria-label="Navegação principal">
         {links.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={({ isActive }) => `tab ${isActive ? 'active' : ''}`}>
