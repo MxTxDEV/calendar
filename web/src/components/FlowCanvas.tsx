@@ -1,11 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import {
-  Copy, Link2, Maximize, Maximize2, Minimize2, Plus, Redo2, Trash2, Undo2, Unlink, ZoomIn, ZoomOut,
+  Activity, CalendarPlus, Check, Link2, ListOrdered, Maximize, Maximize2, Minimize2, Plus, Redo2, Repeat, Search, Square, Trash2, Undo2, Unlink, ZoomIn, ZoomOut,
+  Play as PlayIcon, LayoutTemplate as TemplateIcon,
 } from 'lucide-react';
 import {
-  ICON_BY_KEY, ICONS, NODE_COLORS, NODE_H, NODE_W, SIDES, autoLink, edgeGeometry, fitView, nearestPort, nodeCenter, portPos, uid,
-  type FlowData, type FlowEdge, type FlowNode, type FlowView, type Pt, type Side,
+  ICON_BY_KEY, ICONS, NODE_H, NODE_W, SIDES, autoLink, edgeGeometry, fitView, nearestPort, nodeCenter, portPos, uid,
+  type FlowData, type FlowEdge, type FlowNode, type FlowView, type Pt, type Side, type Step,
 } from '../lib/flow';
+import { api } from '../lib/api';
+import { todayIn } from '../lib/dates';
+import { flowOrder, taskEnabled } from '../lib/flowPlan';
+import { useSettings } from '../lib/queries';
+import { FlowInspector } from './FlowInspector';
+import { ScheduleDialog, TemplatesDialog } from './FlowDialogs';
 
 const MIN_ZOOM = 0.2;
 const MAX_ZOOM = 2.5;
@@ -25,7 +33,9 @@ type Drag =
   | { kind: 'palette'; type: string; sx: number; sy: number; moved: boolean }
   | null;
 
-export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange: (d: FlowData) => void }) {
+interface Progress { nodeId: string; taskId: string; date: string; status: string; recurring: boolean }
+
+export function FlowCanvas({ initial, onChange, flowId }: { initial: FlowData; onChange: (d: FlowData) => void; flowId: string }) {
   const [data, setData] = useState<Snapshot>({ nodes: initial.nodes, edges: initial.edges });
   const [view, setView] = useState<FlowView>(initial.view);
   const [sel, setSel] = useState<Sel>(null);
@@ -36,6 +46,18 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
   const [preview, setPreview] = useState<{ from: { node: string; side: Side }; to: Pt; snap: { node: string; side: Side } | null } | null>(null);
   const [ghost, setGhost] = useState<{ type: string; x: number; y: number } | null>(null);
   const [, setTick] = useState(0);
+  const [fxEdges, setFxEdges] = useState(initial.fx?.edges ?? true);
+  const [nums, setNums] = useState(false);
+  const [scheduling, setScheduling] = useState(false);
+  const [templates, setTemplates] = useState(false);
+  const [sim, setSim] = useState<{ order: string[]; i: number } | null>(null);
+  const { data: settings } = useSettings();
+  const today = todayIn(settings?.timezone ?? 'America/Sao_Paulo');
+  const progressQ = useQuery({
+    queryKey: ['workflow-progress', flowId],
+    queryFn: () => api<{ items: Progress[] }>(`/workflows/${flowId}/progress`).then((r) => r.items),
+    refetchOnWindowFocus: true, refetchInterval: 60_000,
+  });
 
   const boardRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef({ ...data, view, magnet });
@@ -205,7 +227,7 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
     };
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
       else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); }
       else if (e.key === 'Delete' || e.key === 'Backspace') { if (sel) { e.preventDefault(); deleteSelection(); } }
@@ -251,8 +273,16 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
   // avisa o pai (que salva com atraso) a cada mudança
   useEffect(() => {
     if (!mounted.current) { mounted.current = true; return; }
-    onChange({ nodes: data.nodes, edges: data.edges, view });
-  }, [data, view]); // eslint-disable-line react-hooks/exhaustive-deps
+    onChange({ nodes: data.nodes, edges: data.edges, view, fx: { edges: fxEdges } });
+  }, [data, view, fxEdges]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // simulação: acende os blocos na ordem do fluxo
+  useEffect(() => {
+    if (!sim) return;
+    if (sim.i >= sim.order.length) { const t = setTimeout(() => setSim(null), 900); return () => clearTimeout(t); }
+    const t = setTimeout(() => setSim((s) => (s ? { ...s, i: s.i + 1 } : s)), 1000);
+    return () => clearTimeout(t);
+  }, [sim]);
 
   /* ---------- interações no quadro ---------- */
   const onBoardDown = (e: React.PointerEvent) => {
@@ -285,9 +315,66 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
 
   const setNode = (id: string, patch: Partial<FlowNode>) => apply({ nodes: stateRef.current.nodes.map((n) => (n.id === id ? { ...n, ...patch } : n)) });
   const setEdge = (id: string, patch: Partial<FlowEdge>) => apply({ edges: stateRef.current.edges.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
+  const setStep = (id: string, patch: Partial<Step>) =>
+    apply({ nodes: stateRef.current.nodes.map((n) => (n.id === id ? { ...n, step: { ...n.step, ...patch } } : n)) });
+
+  /** Cria o próximo bloco ao lado do selecionado, já ligado por uma seta. */
+  const addNext = (from: FlowNode, type: string, label: string) => {
+    const { nodes, edges } = stateRef.current;
+    let y = from.y;
+    const x = from.x + 200;
+    while (nodes.some((n) => Math.abs(n.x - x) < 80 && Math.abs(n.y - y) < 90)) y += 160;
+    const fresh: FlowNode = { id: uid(), type, x, y, label };
+    const edge: FlowEdge = { id: uid(), from: { node: from.id, side: 'right' }, to: { node: fresh.id, side: 'left' }, label: '' };
+    apply({ nodes: [...nodes, fresh], edges: [...edges, edge] });
+    setSel({ kind: 'node', id: fresh.id });
+  };
+
+  const applyTemplate = (tpl: FlowData, mode: 'replace' | 'add') => {
+    const cur = stateRef.current;
+    if (mode === 'replace' || !cur.nodes.length) {
+      apply({ nodes: tpl.nodes, edges: tpl.edges });
+    } else {
+      const map = new Map(tpl.nodes.map((n) => [n.id, uid()]));
+      const baseY = Math.max(...cur.nodes.map((n) => n.y)) + 260;
+      const minX = Math.min(...cur.nodes.map((n) => n.x));
+      apply({
+        nodes: [...cur.nodes, ...tpl.nodes.map((n) => ({ ...n, id: map.get(n.id)!, x: n.x + minX, y: n.y + baseY }))],
+        edges: [...cur.edges, ...tpl.edges.map((e) => ({ ...e, id: uid(), from: { ...e.from, node: map.get(e.from.node)! }, to: { ...e.to, node: map.get(e.to.node)! } }))],
+      });
+    }
+    setSel(null);
+    setTemplates(false);
+    requestAnimationFrame(() => requestAnimationFrame(fit));
+  };
+
+  const startSim = () => {
+    if (sim) { setSim(null); return; }
+    const order = flowOrder(stateRef.current.nodes, stateRef.current.edges).map((n) => n.id);
+    if (order.length) { setSel(null); setSim({ order, i: 0 }); }
+  };
+
+  const numbers = useMemo(() => {
+    const m = new Map<string, number>();
+    let k = 0;
+    for (const n of flowOrder(data.nodes, data.edges)) if (taskEnabled(n)) m.set(n.id, ++k);
+    return m;
+  }, [data.nodes, data.edges]);
+
+  const progress = useMemo(() => {
+    const m = new Map<string, Progress>();
+    for (const p of progressQ.data ?? []) {
+      const prev = m.get(p.nodeId);
+      if (!prev || p.date >= prev.date) m.set(p.nodeId, p);
+    }
+    return m;
+  }, [progressQ.data]);
 
   const nodeById = useMemo(() => new Map(data.nodes.map((n) => [n.id, n])), [data.nodes]);
   const selNode = sel?.kind === 'node' ? nodeById.get(sel.id) : undefined;
+  const selEdge = sel?.kind === 'edge' ? data.edges.find((x) => x.id === sel.id) : undefined;
+  const litId = sim && sim.i < sim.order.length ? sim.order[sim.i] : null;
+  const visited = new Set(sim ? sim.order.slice(0, sim.i) : []);
   const connecting = preview !== null;
 
   const edgeViews = data.edges.map((e) => {
@@ -306,12 +393,18 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
   })();
 
   const pct = Math.round(view.zoom * 100);
-  const groups = useMemo(() => [...new Set(ICONS.map((i) => i.group))].map((g) => ({ g, items: ICONS.filter((i) => i.group === g) })), []);
+  const [iconQ, setIconQ] = useState('');
+  const groups = useMemo(() => {
+    const q = iconQ.trim().toLowerCase();
+    const list = ICONS.filter((i) => !q || i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q));
+    return [...new Set(list.map((i) => i.group))].map((g) => ({ g, items: list.filter((i) => i.group === g) }));
+  }, [iconQ]);
 
   return (
     <div className={`flow-wrap ${full ? 'full' : ''}`}>
       <aside className={`flow-palette ${paletteOpen ? 'open' : ''}`} aria-label="Ícones">
-        <div className="fp-head"><b>Ícones</b><span className="xs muted">arraste para o quadro</span></div>
+        <div className="fp-head"><b>Ícones</b><span className="xs muted">arraste para o quadro</span>
+          <div className="fi-search"><Search size={14} /><input placeholder="Buscar ícone" value={iconQ} onChange={(e) => setIconQ(e.target.value)} aria-label="Buscar ícone" /></div></div>
         <div className="fp-scroll">
           {groups.map(({ g, items }) => (
             <div key={g}>
@@ -345,8 +438,14 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
           <button className={`ft-btn ${magnet ? 'on' : ''}`} onClick={() => setMagnet((v) => !v)} aria-pressed={magnet} title="Imã: ao soltar um ícone perto de outro, a seta liga sozinha">
             {magnet ? <Link2 size={18} /> : <Unlink size={18} />}<span className="desk-only"> Imã</span>
           </button>
+          <button className={`ft-btn ${fxEdges ? 'on' : ''}`} onClick={() => setFxEdges((v) => !v)} aria-pressed={fxEdges} title="Setas com movimento"><Activity size={18} /><span className="desk-only"> Movimento</span></button>
+          <button className={`ft-btn ${nums ? 'on' : ''}`} onClick={() => setNums((v) => !v)} aria-pressed={nums} title="Mostrar a ordem das etapas"><ListOrdered size={18} /><span className="desk-only"> Etapas</span></button>
+          <button className={`ft-btn ${sim ? 'on' : ''}`} onClick={startSim} disabled={!data.nodes.length} title="Percorre o fluxo acendendo cada passo">{sim ? <Square size={16} /> : <PlayIcon size={16} />}<span className="desk-only"> {sim ? 'Parar' : 'Simular'}</span></button>
+          <span className="ft-sep" />
+          <button className="ft-btn" onClick={() => setTemplates(true)} title="Modelos e sugestões de fluxo"><TemplateIcon size={18} /><span className="desk-only"> Modelos</span></button>
           <span className="spacer" />
           {sel && <button className="ft-btn danger" onClick={deleteSelection} aria-label="Apagar selecionado"><Trash2 size={18} /><span className="desk-only"> Apagar</span></button>}
+          <button className="ft-btn cta" onClick={() => setScheduling(true)} disabled={!data.nodes.length} title="Transforma o passo a passo em tarefas na agenda"><CalendarPlus size={18} /> Agendar<span className="desk-only"> passos</span></button>
           <button className="ft-btn" onClick={() => setFull((v) => !v)} aria-label={full ? 'Sair da tela cheia' : 'Tela cheia'} title="Tela cheia">{full ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>
         </div>
 
@@ -365,10 +464,14 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
               {edgeViews.map((v) => {
                 if (!v) return null;
                 const selected = sel?.kind === 'edge' && sel.id === v.e.id;
+                const moving = v.e.animated ?? fxEdges;
+                const lit = !!sim && visited.has(v.e.from.node) && (visited.has(v.e.to.node) || litId === v.e.to.node);
+                const col = v.e.color || null;
                 return (
                   <g key={v.e.id}>
                     <path d={v.path} className="fe-hit" onPointerDown={(ev) => { ev.stopPropagation(); setSel({ kind: 'edge', id: v.e.id }); }} onDoubleClick={() => setEditing({ kind: 'edge', id: v.e.id })} />
-                    <path d={v.path} className={`fe ${selected ? 'sel' : ''}`} markerEnd={`url(#${selected ? 'arr-sel' : 'arr'})`} />
+                    <path d={v.path} className={`fe ${selected ? 'sel' : ''} ${lit ? 'lit' : ''}`} style={col && !selected && !lit ? { stroke: col } : undefined} markerEnd={`url(#${selected || lit ? 'arr-sel' : 'arr'})`} />
+                    {moving && <circle className="fe-dot" r={4.5} fill={lit ? '#007aff' : col || '#8e8e93'}><animateMotion dur="2.6s" repeatCount="indefinite" path={v.path} /></circle>}
                     {v.e.label && editing?.id !== v.e.id && (
                       <g transform={`translate(${v.mid.x} ${v.mid.y})`} onDoubleClick={() => setEditing({ kind: 'edge', id: v.e.id })}>
                         <rect x={-(v.e.label.length * 3.6 + 8)} y={-11} width={v.e.label.length * 7.2 + 16} height={22} rx={11} className="fe-label-bg" />
@@ -386,9 +489,21 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
               const Icon = def?.icon ?? Plus;
               const selected = sel?.kind === 'node' && sel.id === n.id;
               const isEditing = editing?.kind === 'node' && editing.id === n.id;
+              const color = n.color ?? def?.color ?? '#8e8e93';
+              const pr = progress.get(n.id);
+              const late = pr && pr.status !== 'done' && !pr.recurring && pr.date < today;
+              const cls = ['fnode', selected ? 'sel' : '', n.anim ? `anim-${n.anim}` : '', n.glow ? 'glow' : '', litId === n.id ? 'lit' : '', visited.has(n.id) ? 'seen' : ''].filter(Boolean).join(' ');
               return (
-                <div key={n.id} className={`fnode ${selected ? 'sel' : ''}`} style={{ left: n.x, top: n.y, width: NODE_W, minHeight: NODE_H }} onPointerDown={(e) => onNodeDown(e, n)} onDoubleClick={() => setEditing({ kind: 'node', id: n.id })}>
-                  <div className="fn-icon" style={{ background: n.color ?? def?.color ?? '#8e8e93' }}><Icon size={30} color="#fff" /></div>
+                <div key={n.id} className={cls} style={{ left: n.x, top: n.y, width: NODE_W, minHeight: NODE_H, ['--nc' as string]: color }} onPointerDown={(e) => onNodeDown(e, n)} onDoubleClick={() => setEditing({ kind: 'node', id: n.id })}>
+                  <div className="fn-icon" style={{ background: color }}>
+                    <Icon size={30} color="#fff" />
+                    {nums && numbers.has(n.id) && <span className="fn-num">{numbers.get(n.id)}</span>}
+                    {pr && (
+                      <span className={`fn-badge ${pr.status === 'done' ? 'done' : late ? 'late' : 'open'}`} title={pr.status === 'done' ? 'Tarefa concluída' : late ? 'Tarefa atrasada' : 'Tarefa agendada'}>
+                        {pr.status === 'done' ? <Check size={12} strokeWidth={3.5} /> : pr.recurring ? <Repeat size={11} strokeWidth={3} /> : `${pr.date.slice(8)}/${pr.date.slice(5, 7)}`}
+                      </span>
+                    )}
+                  </div>
                   {isEditing ? (
                     <input className="fn-input" autoFocus defaultValue={n.label} maxLength={80}
                       onPointerDown={(e) => e.stopPropagation()}
@@ -416,14 +531,6 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
               );
             })()}
 
-            {/* barra do bloco selecionado */}
-            {selNode && !editing && (
-              <div className="fn-tools" style={{ left: selNode.x + NODE_W / 2, top: selNode.y - 14 }} onPointerDown={(e) => e.stopPropagation()}>
-                {NODE_COLORS.map((c) => <button key={c} className="fn-swatch" style={{ background: c }} aria-label={`Cor ${c}`} onClick={() => setNode(selNode.id, { color: c })} />)}
-                <button className="fn-tool" aria-label="Duplicar" onClick={duplicateSelection}><Copy size={14} /></button>
-                <button className="fn-tool danger" aria-label="Apagar" onClick={deleteSelection}><Trash2 size={14} /></button>
-              </div>
-            )}
           </div>
 
           {!data.nodes.length && (
@@ -435,6 +542,21 @@ export function FlowCanvas({ initial, onChange }: { initial: FlowData; onChange:
           <div className="fboard-help">Roda do mouse: zoom · Arraste o fundo: mover · Duplo clique: editar texto</div>
         </div>
       </div>
+
+      {(selNode || selEdge) && (
+        <FlowInspector
+          node={selNode} edge={selEdge} fxEdges={fxEdges}
+          onNode={(patch) => selNode && setNode(selNode.id, patch)}
+          onStep={(patch) => selNode && setStep(selNode.id, patch)}
+          onEdge={(patch) => selEdge && setEdge(selEdge.id, patch)}
+          onDelete={deleteSelection}
+          onDuplicate={duplicateSelection}
+          onAddNext={(t, l) => selNode && addNext(selNode, t, l)}
+          onClose={() => setSel(null)}
+        />
+      )}
+      {scheduling && <ScheduleDialog flowId={flowId} nodes={data.nodes} edges={data.edges} linkedCount={(progressQ.data ?? []).filter((p) => p.status !== 'done').length} onClose={() => { setScheduling(false); void progressQ.refetch(); }} />}
+      {templates && <TemplatesDialog hasContent={data.nodes.length > 0} onPick={applyTemplate} onClose={() => setTemplates(false)} />}
 
       {ghost && (() => { const d = ICON_BY_KEY.get(ghost.type)!; return <div className="fp-ghost" style={{ left: ghost.x, top: ghost.y, background: d.color }}><d.icon size={26} color="#fff" /></div>; })()}
     </div>

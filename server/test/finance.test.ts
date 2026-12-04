@@ -171,6 +171,41 @@ describe('fluxos (quadro)', () => {
     expect((await agent.get(`/api/workflows/${id}`)).status).toBe(404);
   });
 
+  it('transforma o passo a passo em tarefas (com rotina recorrente) e acompanha o progresso', async () => {
+    const { agent } = await newUser();
+    const node = (id: string, step: object) => ({ id, type: 'phone', x: 0, y: 0, label: id, step });
+    const w = await agent.post('/api/workflows').send({ name: 'Venda', data: { nodes: [node('a', { days: 0 }), node('b', { days: 2, list: 'x\ny' })], edges: [], view: { x: 0, y: 0, zoom: 1 }, fx: { edges: true } } });
+    expect(w.status).toBe(201);
+    expect(w.body.workflow.data.nodes[0].step).toMatchObject({ days: 0 });
+    const id = w.body.workflow.id;
+    expect((await agent.post(`/api/workflows/${id}/schedule`).send({ items: [] })).status).toBe(400);
+
+    const items = [
+      { nodeId: 'a', title: 'Ligar para o cliente', date: '2031-03-03', time: '09:00', level: 3, notes: 'roteiro', checklist: ['Apresentar', 'Perguntar dor'] },
+      { nodeId: 'b', title: 'Academia', date: '2031-03-04', time: '18:00', level: 1, recurrence: { freq: 'weekly', interval: 1, byWeekday: [1, 3, 5] } },
+    ];
+    const r = await agent.post(`/api/workflows/${id}/schedule`).send({ items });
+    expect(r.status).toBe(201);
+    expect(r.body.tasks).toHaveLength(2);
+    expect(r.body.tasks[0]).toMatchObject({ title: 'Ligar para o cliente', startTime: '09:00', priority: 'urgent' });
+    expect(r.body.tasks[0].subtasks).toHaveLength(2);
+    // semanal cai no primeiro dia escolhido (quarta, 05/03/2031)
+    expect(r.body.tasks[1].date).toBe('2031-03-05');
+
+    const prog = (await agent.get(`/api/workflows/${id}/progress`)).body.items;
+    expect(prog.map((p: any) => p.nodeId).sort()).toEqual(['a', 'b']);
+
+    // reenviar com "substituir" não duplica
+    const again = await agent.post(`/api/workflows/${id}/schedule`).send({ items, replace: true });
+    expect(again.body.removed).toBe(2);
+    expect((await agent.get(`/api/workflows/${id}/progress`)).body.items).toHaveLength(2);
+
+    // vincula a um cliente
+    const cl = (await agent.post('/api/clients').send({ name: 'Padaria Sol' })).body.client;
+    const withClient = await agent.post(`/api/workflows/${id}/schedule`).send({ items: [items[0]], clientId: cl.id });
+    expect(withClient.body.tasks[0].title).toBe('Ligar para o cliente — Padaria Sol');
+  });
+
   it('isolamento entre usuários', async () => {
     const a = await newUser();
     const b = await newUser();

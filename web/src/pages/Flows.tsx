@@ -4,8 +4,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Copy, Plus, Trash2, Workflow } from 'lucide-react';
 import { ConfirmDialog, Modal } from '../components/Modal';
 import { FlowCanvas } from '../components/FlowCanvas';
+import { TemplateList } from '../components/FlowDialogs';
 import { api, ApiError } from '../lib/api';
-import { TEMPLATES, type FlowData } from '../lib/flow';
+import { type FlowData } from '../lib/flow';
+import { TEMPLATES } from '../lib/flowTemplates';
 import { useUI } from '../lib/ui';
 
 interface Item { id: string; name: string; updatedAt: string; nodeCount: number }
@@ -25,7 +27,8 @@ export function FlowsPage() {
   const { data, isLoading } = useQuery({ queryKey: ['workflows'], queryFn: () => api<{ workflows: Item[] }>('/workflows').then((r) => r.workflows) });
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [tpl, setTpl] = useState('ad-to-profit');
+  const [tpl, setTpl] = useState('my-routine');
+  const [q, setQ] = useState('');
   const [del, setDel] = useState<Item | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -48,7 +51,7 @@ export function FlowsPage() {
     <>
       <div className="page-head">
         <div><div className="eyebrow">Quadro de ideias e processos</div><h1>Fluxos</h1></div>
-        <button className="btn primary" onClick={() => { setName(''); setCreating(true); }}><Plus size={18} /> Novo fluxo</button>
+        <button className="btn primary" onClick={() => { setName(''); setQ(''); setCreating(true); }}><Plus size={18} /> Novo fluxo</button>
       </div>
 
       {isLoading ? <div className="skeleton" style={{ height: 120 }} /> : !data?.length ? (
@@ -76,13 +79,8 @@ export function FlowsPage() {
             <div className="field"><label htmlFor="fn">Nome</label><input id="fn" className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Caminho do dinheiro" autoFocus /></div>
             <div className="field">
               <span className="label">Começar com</span>
-              <div className="col">
-                {TEMPLATES.map((t) => (
-                  <button key={t.key} type="button" className="list-row group" style={{ borderRadius: 12, boxShadow: tpl === t.key ? 'inset 0 0 0 2px var(--accent)' : undefined }} onClick={() => setTpl(t.key)} aria-pressed={tpl === t.key}>
-                    <span className="name"><b>{t.name}</b><div className="small muted">{t.description}</div></span>
-                  </button>
-                ))}
-              </div>
+              <input className="input" placeholder="Buscar: rotina, venda, ligar, conteúdo…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar modelo" />
+              <TemplateList list={TEMPLATES.filter((t) => !q.trim() || `${t.name} ${t.description} ${t.group}`.toLowerCase().includes(q.trim().toLowerCase()))} sel={tpl} setSel={setTpl} />
             </div>
           </div>
         </Modal>
@@ -158,7 +156,7 @@ export function FlowEditorPage() {
         <input className="flow-name" value={name} onChange={(e) => setName(e.target.value)} onBlur={rename} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} aria-label="Nome do fluxo" maxLength={120} />
         <span className={`flow-state ${state}`}>{state === 'saved' ? 'Salvo ✓' : state === 'saving' ? 'Salvando…' : <button className="btn sm danger" onClick={() => void flush()}>Falhou — tentar de novo</button>}</span>
       </div>
-      <FlowCanvas key={id} initial={data.data} onChange={onChange} />
+      <FlowCanvas key={id} flowId={id} initial={data.data} onChange={onChange} />
     </div>
   );
 }

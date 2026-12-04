@@ -1,54 +1,137 @@
 import {
-  BadgeDollarSign, BarChart3, Calendar, CreditCard, DollarSign, FileText, Filter, Flag, GitBranch, Handshake, Headphones, LayoutTemplate,
-  Lightbulb, Mail, Megaphone, MessageCircle, Package, PiggyBank, Play, Receipt, Server, StickyNote, Target, TrendingDown, TrendingUp, User, Users,
+  Banknote, BarChart3, Bell, Book, BookOpen, Brain, Bug, Calculator, Calendar, Camera, Car, Clipboard, ClipboardCheck, Cloud, Code2, Coffee, Coins,
+  CreditCard, Database, DollarSign, Dumbbell, Eye, Filter, Flag, FolderOpen, Gift, GitBranch, Globe, GraduationCap, Handshake, Headphones, Heart,
+  Hourglass, House, Inbox, Landmark, Laptop, LayoutTemplate, Lightbulb, Mail, Megaphone, MessageCircle, MessageSquare, Moon, Package, Palette,
+  PartyPopper, PenTool, Pencil, Percent, Phone, PhoneCall, Plane, Play, PiggyBank, Presentation, Receipt, Repeat, Rocket, Search, Send, Server,
+  Settings, Share2, Shield, ShoppingCart, Smartphone, Sparkles, Star, StickyNote, Stethoscope, Store, Sun, Tag, Target, Timer, TrendingDown,
+  TrendingUp, Trophy, Truck, TriangleAlert, Upload, User, UserCheck, UserPlus, UserX, Users, Utensils, Video, Wallet, Wrench, BadgeDollarSign,
+  CircleCheck, CircleHelp, MapPin, FileText,
   type LucideIcon,
 } from 'lucide-react';
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
+export type Repeat = 'none' | 'daily' | 'weekdays' | 'weekly' | 'monthly';
 
-export interface FlowNode { id: string; type: string; x: number; y: number; label: string; color?: string | null }
-export interface FlowEdge { id: string; from: { node: string; side: Side }; to: { node: string; side: Side }; label: string }
+/** Passo a passo: o bloco vira uma tarefa na agenda. */
+export interface Step {
+  enabled?: boolean;
+  title?: string;
+  days?: number; // dias depois da etapa anterior
+  time?: string | null;
+  level?: 1 | 2 | 3;
+  notes?: string;
+  list?: string; // um item por linha (vira checklist)
+  repeat?: Repeat;
+  weekdays?: number[]; // 1 = segunda … 7 = domingo
+}
+
+export interface FlowNode { id: string; type: string; x: number; y: number; label: string; color?: string | null; anim?: string | null; glow?: boolean; step?: Step }
+export interface FlowEdge { id: string; from: { node: string; side: Side }; to: { node: string; side: Side }; label: string; color?: string | null; animated?: boolean | null }
 export interface FlowView { x: number; y: number; zoom: number }
-export interface FlowData { nodes: FlowNode[]; edges: FlowEdge[]; view: FlowView }
+export interface FlowData { nodes: FlowNode[]; edges: FlowEdge[]; view: FlowView; fx?: { edges?: boolean } }
 
-export interface IconDef { key: string; label: string; color: string; icon: LucideIcon; group: string }
+export interface IconDef { key: string; label: string; color: string; icon: LucideIcon; group: string; task?: boolean }
+
+const I = (key: string, label: string, color: string, icon: LucideIcon, group: string, task = true): IconDef => ({ key, label, color, icon, group, task });
 
 /** Catálogo de ícones do quadro (cada um remete a uma coisa diferente). */
 export const ICONS: IconDef[] = [
-  // começo e fim
-  { key: 'start', label: 'Início', color: '#34c759', icon: Play, group: 'Fluxo' },
-  { key: 'idea', label: 'Ideia', color: '#ff9500', icon: Lightbulb, group: 'Fluxo' },
-  { key: 'target', label: 'Meta', color: '#af52de', icon: Target, group: 'Fluxo' },
-  { key: 'decision', label: 'Decisão', color: '#5856d6', icon: GitBranch, group: 'Fluxo' },
-  { key: 'deadline', label: 'Prazo', color: '#8e8e93', icon: Calendar, group: 'Fluxo' },
-  { key: 'end', label: 'Fim', color: '#1c1c1e', icon: Flag, group: 'Fluxo' },
-  { key: 'note', label: 'Nota', color: '#ffcc00', icon: StickyNote, group: 'Fluxo' },
+  // fluxo
+  I('start', 'Início', '#34c759', Play, 'Fluxo'), I('idea', 'Ideia', '#ff9500', Lightbulb, 'Fluxo'), I('target', 'Meta', '#af52de', Target, 'Fluxo'),
+  I('decision', 'Decisão', '#5856d6', GitBranch, 'Fluxo', false), I('question', 'Dúvida', '#8e8e93', CircleHelp, 'Fluxo', false),
+  I('check', 'Concluído', '#30d158', CircleCheck, 'Fluxo'), I('wait', 'Aguardar', '#a2845e', Hourglass, 'Fluxo', false), I('repeat', 'Repetir', '#64d2ff', Repeat, 'Fluxo'),
+  I('bell', 'Lembrete', '#ff9f0a', Bell, 'Fluxo'), I('alert', 'Atenção', '#ff453a', TriangleAlert, 'Fluxo'), I('star', 'Prioridade', '#ffd60a', Star, 'Fluxo'),
+  I('rocket', 'Lançar', '#ff375f', Rocket, 'Fluxo'), I('deadline', 'Prazo', '#8e8e93', Calendar, 'Fluxo'), I('end', 'Fim', '#1c1c1e', Flag, 'Fluxo', false),
+  I('note', 'Nota', '#ffcc00', StickyNote, 'Fluxo', false),
+  // contato
+  I('call', 'Ligar', '#34c759', Phone, 'Contato'), I('callin', 'Atender ligação', '#30b0c7', PhoneCall, 'Contato'), I('whatsapp', 'WhatsApp', '#25d366', MessageCircle, 'Contato'),
+  I('email', 'E-mail', '#ff6482', Mail, 'Contato'), I('chat', 'Conversa', '#0a84ff', MessageSquare, 'Contato'), I('video', 'Reunião online', '#5e5ce6', Video, 'Contato'),
+  I('demo', 'Apresentação', '#bf5af2', Presentation, 'Contato'), I('visit', 'Visita', '#ff9500', MapPin, 'Contato'), I('send', 'Enviar', '#007aff', Send, 'Contato'),
+  I('inbox', 'Caixa de entrada', '#636366', Inbox, 'Contato'), I('social', 'Redes sociais', '#e84393', Share2, 'Contato'),
   // vendas
-  { key: 'ad', label: 'Anúncio / Tráfego', color: '#ff3b30', icon: Megaphone, group: 'Vendas' },
-  { key: 'sales-page', label: 'Página de vendas', color: '#007aff', icon: LayoutTemplate, group: 'Vendas' },
-  { key: 'funnel', label: 'Funil', color: '#32ade6', icon: Filter, group: 'Vendas' },
-  { key: 'person', label: 'Cliente', color: '#0a84ff', icon: User, group: 'Vendas' },
-  { key: 'team', label: 'Equipe', color: '#5e5ce6', icon: Users, group: 'Vendas' },
-  { key: 'email', label: 'E-mail', color: '#ff6482', icon: Mail, group: 'Vendas' },
-  { key: 'whatsapp', label: 'WhatsApp', color: '#25d366', icon: MessageCircle, group: 'Vendas' },
-  { key: 'contract', label: 'Proposta / Contrato', color: '#64748b', icon: FileText, group: 'Vendas' },
-  { key: 'deal', label: 'Fechamento', color: '#ff9f0a', icon: Handshake, group: 'Vendas' },
-  // produto e entrega
-  { key: 'product', label: 'Produto / Sistema', color: '#bf5af2', icon: Package, group: 'Entrega' },
-  { key: 'server', label: 'Hospedagem', color: '#636366', icon: Server, group: 'Entrega' },
-  { key: 'support', label: 'Suporte / Pós-venda', color: '#00b8d4', icon: Headphones, group: 'Entrega' },
-  { key: 'report', label: 'Relatório', color: '#30b0c7', icon: BarChart3, group: 'Entrega' },
+  I('lead', 'Novo lead', '#32ade6', UserPlus, 'Vendas'), I('person', 'Cliente', '#0a84ff', User, 'Vendas'), I('qualified', 'Cliente qualificado', '#34c759', UserCheck, 'Vendas'),
+  I('lost', 'Perdido', '#8e8e93', UserX, 'Vendas', false), I('team', 'Equipe', '#5e5ce6', Users, 'Vendas'), I('search', 'Pesquisar', '#64748b', Search, 'Vendas'),
+  I('ad', 'Anúncio / Tráfego', '#ff3b30', Megaphone, 'Vendas'), I('sales-page', 'Página de vendas', '#007aff', LayoutTemplate, 'Vendas'), I('funnel', 'Funil', '#32ade6', Filter, 'Vendas'),
+  I('contract', 'Proposta / Contrato', '#64748b', FileText, 'Vendas'), I('deal', 'Fechamento', '#ff9f0a', Handshake, 'Vendas'), I('cart', 'Carrinho', '#ff6b6b', ShoppingCart, 'Vendas', false),
+  I('store', 'Loja', '#00b8d4', Store, 'Vendas'), I('gift', 'Oferta / Bônus', '#ff375f', Gift, 'Vendas'), I('price', 'Preço', '#ff9500', Tag, 'Vendas'),
+  I('discount', 'Desconto', '#ff453a', Percent, 'Vendas'), I('site', 'Site', '#0a84ff', Globe, 'Vendas'),
+  // trabalho e entrega
+  I('product', 'Produto / Sistema', '#bf5af2', Package, 'Trabalho'), I('code', 'Programar', '#5856d6', Code2, 'Trabalho'), I('design', 'Design', '#ff6482', Palette, 'Trabalho'),
+  I('write', 'Escrever', '#ff9500', Pencil, 'Trabalho'), I('edit', 'Editar', '#af52de', PenTool, 'Trabalho'), I('camera', 'Gravar / Foto', '#ff3b30', Camera, 'Trabalho'),
+  I('test', 'Testar', '#ff9f0a', Bug, 'Trabalho'), I('setup', 'Configurar', '#636366', Settings, 'Trabalho'), I('server', 'Hospedagem', '#636366', Server, 'Trabalho'),
+  I('db', 'Banco de dados', '#0a84ff', Database, 'Trabalho'), I('cloud', 'Nuvem', '#64d2ff', Cloud, 'Trabalho'), I('mobile', 'Aplicativo', '#32ade6', Smartphone, 'Trabalho'),
+  I('laptop', 'Computador', '#8e8e93', Laptop, 'Trabalho'), I('tools', 'Manutenção', '#a2845e', Wrench, 'Trabalho'), I('secure', 'Segurança', '#30d158', Shield, 'Trabalho'),
+  I('folder', 'Arquivos', '#ff9f0a', FolderOpen, 'Trabalho'), I('docs', 'Documentação', '#64748b', BookOpen, 'Trabalho'), I('review', 'Revisar', '#5e5ce6', Eye, 'Trabalho'),
+  I('upload', 'Publicar', '#007aff', Upload, 'Trabalho'), I('truck', 'Entregar', '#00b8d4', Truck, 'Trabalho'), I('support', 'Suporte / Pós-venda', '#00b8d4', Headphones, 'Trabalho'),
+  I('report', 'Relatório', '#30b0c7', BarChart3, 'Trabalho'), I('training', 'Treinamento', '#5856d6', GraduationCap, 'Trabalho'), I('list', 'Checklist', '#34c759', ClipboardCheck, 'Trabalho'),
   // dinheiro
-  { key: 'payment', label: 'Pagamento', color: '#34c759', icon: CreditCard, group: 'Dinheiro' },
-  { key: 'money', label: 'Dinheiro', color: '#28a745', icon: DollarSign, group: 'Dinheiro' },
-  { key: 'gain', label: 'Ganho', color: '#34c759', icon: TrendingUp, group: 'Dinheiro' },
-  { key: 'profit', label: 'Lucro', color: '#1f9d55', icon: BadgeDollarSign, group: 'Dinheiro' },
-  { key: 'expense', label: 'Despesa', color: '#ff3b30', icon: TrendingDown, group: 'Dinheiro' },
-  { key: 'invest', label: 'Investimento', color: '#007aff', icon: PiggyBank, group: 'Dinheiro' },
-  { key: 'tax', label: 'Impostos / Nota', color: '#8e6e53', icon: Receipt, group: 'Dinheiro' },
+  I('payment', 'Pagamento', '#34c759', CreditCard, 'Dinheiro'), I('money', 'Dinheiro', '#28a745', DollarSign, 'Dinheiro', false), I('gain', 'Ganho', '#34c759', TrendingUp, 'Dinheiro', false),
+  I('profit', 'Lucro', '#1f9d55', BadgeDollarSign, 'Dinheiro', false), I('expense', 'Despesa', '#ff3b30', TrendingDown, 'Dinheiro'), I('invest', 'Investimento', '#007aff', PiggyBank, 'Dinheiro'),
+  I('tax', 'Impostos / Nota', '#8e6e53', Receipt, 'Dinheiro'), I('invoice', 'Cobrança', '#ff9f0a', Banknote, 'Dinheiro'), I('wallet', 'Carteira', '#a2845e', Wallet, 'Dinheiro'),
+  I('bank', 'Banco', '#5e5ce6', Landmark, 'Dinheiro'), I('coins', 'Reserva', '#ffd60a', Coins, 'Dinheiro'), I('calc', 'Calcular', '#636366', Calculator, 'Dinheiro'),
+  // rotina e vida
+  I('wake', 'Acordar', '#ff9f0a', Sun, 'Rotina'), I('sleep', 'Dormir', '#5e5ce6', Moon, 'Rotina'), I('workout', 'Treino', '#ff453a', Dumbbell, 'Rotina'),
+  I('meal', 'Refeição', '#ff9500', Utensils, 'Rotina'), I('coffee', 'Pausa / Café', '#a2845e', Coffee, 'Rotina'), I('study', 'Estudar', '#0a84ff', Book, 'Rotina'),
+  I('focus', 'Trabalho focado', '#af52de', Brain, 'Rotina'), I('plan', 'Planejar', '#34c759', Clipboard, 'Rotina'), I('timer', 'Cronômetro', '#ff6482', Timer, 'Rotina'),
+  I('home', 'Casa', '#32ade6', House, 'Rotina'), I('health', 'Saúde', '#ff375f', Stethoscope, 'Rotina'), I('heart', 'Família / Pessoal', '#ff2d55', Heart, 'Rotina'),
+  I('travel', 'Viagem', '#64d2ff', Plane, 'Rotina'), I('car', 'Deslocamento', '#8e8e93', Car, 'Rotina'), I('party', 'Comemorar', '#ffd60a', PartyPopper, 'Rotina', false),
+  I('trophy', 'Meta batida', '#ff9f0a', Trophy, 'Rotina', false), I('care', 'Autocuidado', '#bf5af2', Sparkles, 'Rotina'), I('coffee-break', 'Descanso', '#8e8e93', Coffee, 'Rotina'),
 ];
 export const ICON_BY_KEY = new Map(ICONS.map((i) => [i.key, i]));
 export const NODE_COLORS = ['#34c759', '#007aff', '#ff3b30', '#ff9500', '#af52de', '#32ade6', '#ff6482', '#636366'];
+
+/** Movimentos que dá para aplicar a um ícone. */
+export const ANIMS: { key: string; label: string }[] = [
+  { key: 'none', label: 'Parado' }, { key: 'pulse', label: 'Pulsar' }, { key: 'float', label: 'Flutuar' }, { key: 'bounce', label: 'Quicar' },
+  { key: 'wiggle', label: 'Balançar' }, { key: 'spin', label: 'Girar' }, { key: 'ping', label: 'Radar' },
+];
+
+/** Próximos passos sugeridos para cada tipo de bloco: [ícone, texto]. */
+type Sug = [type: string, label: string][];
+const SUGGEST: Record<string, Sug> = {
+  start: [['idea', 'Definir o objetivo'], ['plan', 'Planejar'], ['search', 'Pesquisar clientes']],
+  idea: [['plan', 'Planejar'], ['write', 'Escrever o plano'], ['target', 'Definir a meta']],
+  lead: [['call', 'Ligar para o cliente'], ['whatsapp', 'Mandar mensagem'], ['email', 'Enviar apresentação']],
+  person: [['call', 'Ligar para o cliente'], ['demo', 'Apresentar a oferta'], ['contract', 'Enviar proposta']],
+  search: [['lead', 'Salvar os contatos'], ['call', 'Ligar para os contatos'], ['whatsapp', 'Mandar mensagem']],
+  call: [['whatsapp', 'Enviar WhatsApp'], ['video', 'Agendar reunião'], ['decision', 'Atendeu?']],
+  callin: [['write', 'Anotar o pedido'], ['video', 'Marcar reunião']],
+  whatsapp: [['wait', 'Aguardar resposta'], ['call', 'Ligar'], ['contract', 'Enviar proposta']],
+  email: [['wait', 'Aguardar resposta'], ['call', 'Ligar para confirmar']],
+  chat: [['call', 'Ligar'], ['contract', 'Enviar proposta']],
+  demo: [['contract', 'Enviar proposta'], ['decision', 'Cliente gostou?']],
+  video: [['contract', 'Enviar proposta'], ['write', 'Anotar combinados']],
+  visit: [['contract', 'Enviar proposta'], ['write', 'Anotar combinados']],
+  contract: [['deal', 'Negociar e fechar'], ['wait', 'Aguardar retorno'], ['call', 'Ligar para acompanhar']],
+  deal: [['payment', 'Receber a entrada'], ['product', 'Fazer o sistema'], ['contract', 'Assinar contrato']],
+  decision: [['check', 'Sim — seguir'], ['repeat', 'Não — tentar de novo'], ['lost', 'Encerrar']],
+  wait: [['call', 'Ligar para cobrar resposta'], ['decision', 'Respondeu?']],
+  payment: [['product', 'Começar a entrega'], ['gain', 'Entrou dinheiro']],
+  product: [['test', 'Testar'], ['review', 'Revisar com o cliente'], ['truck', 'Entregar']],
+  code: [['test', 'Testar'], ['review', 'Revisar']],
+  design: [['review', 'Aprovar com o cliente'], ['upload', 'Publicar']],
+  write: [['review', 'Revisar'], ['social', 'Publicar']],
+  camera: [['edit', 'Editar'], ['social', 'Postar']],
+  edit: [['review', 'Revisar'], ['social', 'Postar']],
+  test: [['review', 'Mostrar ao cliente'], ['truck', 'Entregar']],
+  review: [['truck', 'Entregar'], ['upload', 'Publicar']],
+  truck: [['support', 'Pós-venda'], ['invoice', 'Cobrar a mensalidade'], ['whatsapp', 'Pedir feedback']],
+  support: [['whatsapp', 'Pedir feedback'], ['idea', 'Oferecer nova venda']],
+  invoice: [['wait', 'Aguardar pagamento'], ['call', 'Ligar para cobrar']],
+  ad: [['sales-page', 'Página de vendas'], ['lead', 'Captar contatos']],
+  'sales-page': [['person', 'Cliente'], ['payment', 'Pagamento']],
+  gain: [['expense', 'Despesas'], ['tax', 'Impostos'], ['invest', 'Reinvestir']],
+  expense: [['tax', 'Impostos'], ['profit', 'Lucro']],
+  wake: [['workout', 'Treino'], ['meal', 'Café da manhã'], ['plan', 'Planejar o dia']],
+  workout: [['meal', 'Café da manhã'], ['plan', 'Planejar o dia']],
+  meal: [['focus', 'Trabalho focado'], ['plan', 'Planejar']],
+  plan: [['focus', 'Trabalho focado'], ['call', 'Ligar para clientes'], ['list', 'Checklist do dia']],
+  focus: [['coffee', 'Pausa'], ['meal', 'Almoço']],
+  study: [['write', 'Fazer anotações'], ['sleep', 'Dormir']],
+  sleep: [['wake', 'Acordar']],
+};
+const FALLBACK_SUG: Sug = [['check', 'Concluir'], ['wait', 'Aguardar'], ['decision', 'Decisão']];
+export const suggestionsFor = (type: string): Sug => SUGGEST[type] ?? FALLBACK_SUG;
 
 /* ---------------- Geometria ---------------- */
 export const NODE_W = 112;
@@ -122,51 +205,3 @@ export function fitView(nodes: FlowNode[], w: number, h: number): FlowView {
   return { zoom, x: (w - (maxX - minX) * zoom) / 2 - minX * zoom, y: (h - (maxY - minY) * zoom) / 2 - minY * zoom };
 }
 
-/* ---------------- Modelos prontos ---------------- */
-type Spec = [id: string, type: string, x: number, y: number, label: string];
-type Link = [from: string, fromSide: Side, to: string, toSide: Side, label?: string];
-
-function build(specs: Spec[], links: Link[]): FlowData {
-  return {
-    nodes: specs.map(([id, type, x, y, label]) => ({ id, type, x, y, label })),
-    edges: links.map(([f, fs, t, ts, label], i) => ({ id: `e${i}`, from: { node: f, side: fs }, to: { node: t, side: ts }, label: label ?? '' })),
-    view: { x: 0, y: 0, zoom: 1 },
-  };
-}
-
-export const TEMPLATES: { key: string; name: string; description: string; data: () => FlowData }[] = [
-  {
-    key: 'blank', name: 'Em branco', description: 'Comece do zero.', data: () => ({ nodes: [], edges: [], view: { x: 0, y: 0, zoom: 1 } }),
-  },
-  {
-    key: 'ad-to-profit', name: 'Do anúncio ao lucro', description: 'Do tráfego até o dinheiro que sobra, com despesa, imposto e reinvestimento.',
-    data: () => build(
-      [
-        ['ad', 'ad', 0, 0, 'Anúncio'], ['page', 'sales-page', 200, 0, 'Página de vendas'], ['cli', 'person', 400, 0, 'Cliente'],
-        ['deal', 'deal', 600, 0, 'Fechamento'], ['pay', 'payment', 800, 0, 'Pagamento'], ['gain', 'gain', 1000, 0, 'Ganho'],
-        ['exp', 'expense', 1000, 190, 'Despesas'], ['tax', 'tax', 800, 190, 'Impostos'], ['profit', 'profit', 600, 190, 'Lucro'],
-        ['inv', 'invest', 400, 190, 'Reinvestir'],
-      ],
-      [
-        ['ad', 'right', 'page', 'left'], ['page', 'right', 'cli', 'left'], ['cli', 'right', 'deal', 'left'], ['deal', 'right', 'pay', 'left'],
-        ['pay', 'right', 'gain', 'left', 'entra'], ['gain', 'bottom', 'exp', 'top', 'sai'], ['exp', 'left', 'tax', 'right'],
-        ['tax', 'left', 'profit', 'right'], ['profit', 'left', 'inv', 'right', 'sobra'], ['inv', 'left', 'ad', 'bottom', 'volta'],
-      ],
-    ),
-  },
-  {
-    key: 'after-sale', name: 'Entrega e pós-venda', description: 'Da venda do sistema até a mensalidade e o suporte.',
-    data: () => build(
-      [
-        ['deal', 'deal', 0, 0, 'Venda fechada'], ['contract', 'contract', 200, 0, 'Contrato'], ['pay', 'payment', 400, 0, 'Entrada'],
-        ['build', 'product', 600, 0, 'Desenvolvimento'], ['live', 'server', 800, 0, 'Sistema no ar'], ['sup', 'support', 800, 190, 'Pós-venda'],
-        ['mail', 'whatsapp', 600, 190, 'Dúvidas e feedback'], ['mrr', 'money', 400, 190, 'Mensalidade'], ['up', 'idea', 200, 190, 'Nova venda'],
-      ],
-      [
-        ['deal', 'right', 'contract', 'left'], ['contract', 'right', 'pay', 'left'], ['pay', 'right', 'build', 'left'], ['build', 'right', 'live', 'left'],
-        ['live', 'bottom', 'sup', 'top'], ['sup', 'left', 'mail', 'right'], ['mail', 'left', 'mrr', 'right'], ['mrr', 'left', 'up', 'right', 'recorrente'],
-        ['up', 'top', 'deal', 'bottom'],
-      ],
-    ),
-  },
-];

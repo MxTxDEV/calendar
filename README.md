@@ -17,8 +17,13 @@ Visual e funcionamento inspirados no app **Lembretes** do iPhone, mais uma **age
   (HTTPS, celular, WhatsApp, rodapé desatualizado, lentidão) para usar como argumento, e conversão do lead em cliente (Financeiro). **Mensagens** com modelos editáveis e variáveis
   (`{nome}`, `{cidade}`, `{oferta}`, `{preco}`, `{dicas}`…) e **fila de envio**: o WhatsApp abre com a mensagem pronta para cada cliente, um por vez (sem disparo em massa automático, que
   bloqueia contas e fere a LGPD), com limite diário e opção “não quer receber”. Requer uma chave de API do Google Maps (Places API (New)) colada em *Prospecção › Buscar*; o app tem trava mensal de consultas.
-- **Fluxos:** quadro branco com 27 ícones (dinheiro, pessoa, página de vendas, anúncio, funil, despesa, investimento, lucro…), setas com “ímã”, texto nas setas, cores, zoom, tela cheia,
-  desfazer/refazer, salvamento automático e modelos prontos (“Do anúncio ao lucro”, “Entrega e pós-venda”).
+- **Fluxos:** quadro branco interativo com ~100 ícones (contato, vendas, trabalho, dinheiro, rotina e vida), setas com “ímã”, texto/cor/movimento nas setas, zoom, tela cheia,
+  desfazer/refazer e salvamento automático. Cada bloco tem **movimento** (pulsar, flutuar, quicar, balançar, girar, radar), **brilho** e cor; um painel de edição troca o ícone e
+  sugere o próximo passo; **Simular** percorre o fluxo acendendo cada etapa. Mais de 14 **modelos** (rotina do dia, organização da semana, vender um sistema, prospecção por ligação,
+  acompanhar proposta, atender cliente novo, cobrança, lançamento, conteúdo, projeto, contratação, evento…) que podem substituir ou ser acrescentados ao quadro.
+  **Passo a passo → agenda:** cada bloco pode virar tarefa (título, dias depois do anterior, horário, urgência 1–3, checklist e anotações; ou repetição: todo dia, dias úteis, dias da semana,
+  todo mês, para montar rotinas). *Agendar passos* mostra a prévia, deixa ajustar data/hora, vincula a um cliente e cria as tarefas (com lembretes e notificações) na lista “Fluxos”;
+  o bloco passa a mostrar a data, ✓ quando concluída ou vermelho se atrasou. Reenviar com “substituir” não duplica.
 - **Google Calendar (MyDay → Google):** em *Ajustes › Google Calendar* o dono cola as credenciais OAuth criadas no Google Cloud (passo a passo na própria tela) e toca em *Conectar*.
   O app cria um calendário **“MyDay”** na sua conta (permissão mínima `calendar.app.created`: ele só enxerga o que criou) e mantém os eventos sincronizados:
   criar, editar, concluir (✓), reagendar, excluir e recorrências (RRULE + exceções). Cor do evento pela urgência; os avisos continuam por conta do MyDay.
