@@ -126,3 +126,58 @@ describe('clientes e sistemas (API)', () => {
     expect((await request(app).get('/api/clients')).status).toBe(401);
   });
 });
+
+describe('fluxos (quadro)', () => {
+  const data = {
+    nodes: [
+      { id: 'a', type: 'anuncio', x: 0, y: 0, label: 'Anúncio' },
+      { id: 'b', type: 'pagina-vendas', x: 220, y: 0, label: 'Página de vendas' },
+      { id: 'c', type: 'dinheiro', x: 440, y: 0, label: 'Venda R$ 500' },
+    ],
+    edges: [
+      { id: 'e1', from: { node: 'a', side: 'right' }, to: { node: 'b', side: 'left' }, label: '' },
+      { id: 'e2', from: { node: 'b', side: 'right' }, to: { node: 'c', side: 'left' }, label: 'compra' },
+      { id: 'e3', from: { node: 'c', side: 'right' }, to: { node: 'ghost', side: 'left' }, label: '' },
+    ],
+    view: { x: 10, y: 20, zoom: 0.8 },
+  };
+
+  it('cria, lista, salva automaticamente, duplica e apaga', async () => {
+    const { agent } = await newUser();
+    const w = await agent.post('/api/workflows').send({ name: 'Do anúncio ao lucro', data });
+    expect(w.status).toBe(201);
+    // seta para bloco inexistente é descartada
+    expect(w.body.workflow.data.edges).toHaveLength(2);
+    expect((await agent.post('/api/workflows').send({ name: '' })).status).toBe(400);
+
+    const list = (await agent.get('/api/workflows')).body.workflows;
+    expect(list[0]).toMatchObject({ name: 'Do anúncio ao lucro', nodeCount: 3 });
+
+    const id = w.body.workflow.id;
+    const saved = await agent.put(`/api/workflows/${id}`).send({ data: { ...data, nodes: data.nodes.slice(0, 2), view: { x: 0, y: 0, zoom: 1.5 } } });
+    expect(saved.status).toBe(200);
+    const got = (await agent.get(`/api/workflows/${id}`)).body.workflow;
+    expect(got.data.nodes).toHaveLength(2);
+    expect(got.data.edges).toHaveLength(1); // a seta para "c" some junto com o bloco
+    expect(got.data.view.zoom).toBe(1.5);
+
+    await agent.put(`/api/workflows/${id}`).send({ name: 'Renomeado' });
+    expect((await agent.get(`/api/workflows/${id}`)).body.workflow.name).toBe('Renomeado');
+    expect((await agent.put(`/api/workflows/${id}`).send({ data: { nodes: [{ id: 'x', type: 't', x: 1e9, y: 0 }], edges: [] } })).status).toBe(400);
+
+    const dup = await agent.post(`/api/workflows/${id}/duplicate`).send({});
+    expect(dup.body.workflow.name).toBe('Renomeado (cópia)');
+    expect((await agent.delete(`/api/workflows/${id}`)).status).toBe(200);
+    expect((await agent.get(`/api/workflows/${id}`)).status).toBe(404);
+  });
+
+  it('isolamento entre usuários', async () => {
+    const a = await newUser();
+    const b = await newUser();
+    const w = (await a.agent.post('/api/workflows').send({ name: 'Meu' })).body.workflow;
+    expect((await b.agent.get(`/api/workflows/${w.id}`)).status).toBe(404);
+    expect((await b.agent.put(`/api/workflows/${w.id}`).send({ name: 'x' })).status).toBe(404);
+    expect((await b.agent.delete(`/api/workflows/${w.id}`)).status).toBe(404);
+    expect((await b.agent.get('/api/workflows')).body.workflows).toHaveLength(0);
+  });
+});

@@ -19,6 +19,7 @@ import { pushRouter } from './routes/push.js';
 import { remindersRouter } from './routes/reminders.js';
 import { settingsRouter } from './routes/settings.js';
 import { subtasksRouter, tasksRouter } from './routes/tasks.js';
+import { workflowsRouter } from './routes/workflows.js';
 
 export function createApp() {
   const app = express();
@@ -44,7 +45,7 @@ export function createApp() {
       crossOriginEmbedderPolicy: false,
     }),
   );
-  app.use(express.json({ limit: '200kb' }));
+  app.use(express.json({ limit: '600kb' }));
   app.use(cookieParser());
 
   const api = express.Router();
@@ -83,6 +84,7 @@ export function createApp() {
   api.use('/clients', requireAuth, clientsRouter);
   api.use('/systems', requireAuth, systemsRouter);
   api.use('/finance', requireAuth, financeRouter);
+  api.use('/workflows', requireAuth, workflowsRouter);
   api.use('/settings', requireAuth, settingsRouter);
   api.use('/dashboard', requireAuth, dashboardRouter);
   api.use('/reminders', requireAuth, remindersRouter);
