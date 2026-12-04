@@ -10,6 +10,7 @@ export interface TaskRow {
   id: string;
   user_id: string;
   category_id: string | null;
+  client_id?: string | null;
   title: string;
   description: string;
   notes: string;
@@ -56,6 +57,7 @@ export interface Occurrence {
   description: string;
   notes: string;
   categoryId: string | null;
+  clientId: string | null;
   priority: Priority;
   /** urgência 1 (baixa), 2 (média) ou 3 (urgente) */
   level: Level;
@@ -89,6 +91,7 @@ export function occurrenceFrom(task: TaskRow, originalDate: string, ex?: Excepti
     description: task.description,
     notes: task.notes,
     categoryId: task.category_id,
+    clientId: task.client_id ?? null,
     priority: task.priority,
     level: levelOf(task.priority),
     status,

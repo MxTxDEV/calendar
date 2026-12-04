@@ -9,6 +9,7 @@ import { errorHandler, HttpError } from './lib/errors.js';
 import { loadUser, requireAuth, requireJsonForMutations } from './middleware/auth.js';
 import { authRouter } from './routes/auth.js';
 import { categoriesRouter } from './routes/categories.js';
+import { clientsRouter, financeRouter, systemsRouter } from './routes/clients.js';
 import { cronRouter } from './routes/cron.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { googleRouter } from './routes/google.js';
@@ -79,6 +80,9 @@ export function createApp() {
   api.use('/google', googleRouter);
   api.use('/push', (req, res, next) => (req.path === '/public-key' ? next() : requireAuth(req, res, next)), pushRouter);
   api.use('/categories', requireAuth, categoriesRouter);
+  api.use('/clients', requireAuth, clientsRouter);
+  api.use('/systems', requireAuth, systemsRouter);
+  api.use('/finance', requireAuth, financeRouter);
   api.use('/settings', requireAuth, settingsRouter);
   api.use('/dashboard', requireAuth, dashboardRouter);
   api.use('/reminders', requireAuth, remindersRouter);

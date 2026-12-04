@@ -101,13 +101,14 @@ interface TaskInsert {
   status: string;
   recurrence: unknown;
   reminders: number[];
+  clientId?: string | null;
 }
 
 export async function insertTask(db: PoolClient, uid: string, t: TaskInsert, subtasks: { title: string; done: boolean }[] = []) {
   const { rows } = await db.query<TaskRow>(
     `INSERT INTO tasks (user_id, title, description, notes, date, start_time, end_time, category_id, priority, status,
-                        completed_at, recurrence, reminders)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CASE WHEN $10 = 'done' THEN now() END, $11, $12) RETURNING *`,
+                        completed_at, recurrence, reminders, client_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, CASE WHEN $10 = 'done' THEN now() END, $11, $12, $13) RETURNING *`,
     [
       uid,
       t.title,
@@ -121,6 +122,7 @@ export async function insertTask(db: PoolClient, uid: string, t: TaskInsert, sub
       t.recurrence ? 'pending' : t.status,
       t.recurrence ? JSON.stringify(t.recurrence) : null,
       [...new Set(t.reminders)].sort((a, b) => a - b),
+      t.clientId ?? null,
     ],
   );
   for (const [i, s] of subtasks.entries()) {
@@ -142,6 +144,7 @@ function toInsert(task: TaskRow): TaskInsert {
     status: task.status,
     recurrence: task.recurrence,
     reminders: task.reminders,
+    clientId: task.client_id ?? null,
   };
 }
 
