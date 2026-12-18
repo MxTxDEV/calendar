@@ -10,7 +10,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import ece from 'http_ece';
 import { newUser } from './helpers.js';
 import { pool } from '../src/db/pool.js';
-import { runTick } from '../src/notifications/scheduler.js';
+import { getUserForNotify, nextSummaryAt, runTick, sendDueReminders } from '../src/notifications/scheduler.js';
+import { NextAt } from '../src/notifications/wake-plan.js';
 
 /**
  * Servidor de push local (HTTPS) que se comporta como FCM/Mozilla/Apple:
@@ -184,6 +185,32 @@ describe('notificações push reais', () => {
     await runTick(at('2026-11-09T10:46:00Z'));
     await runTick(at('2026-11-09T11:00:00Z')); // 08:00 — tarefa já começou
     expect(u.pushes()).toHaveLength(2);
+  });
+
+  it('informa o horário do próximo lembrete, para o agendador não acordar o banco antes', async () => {
+    const u = await setup();
+    await u.agent.patch('/api/settings').send({ dailyEnabled: false, weeklyEnabled: false });
+    await task(u.agent, { title: 'Reunião', date: '2026-11-09', startTime: '08:00', reminders: [15, 60] });
+    const user = (await getUserForNotify(u.user.id))!;
+
+    const next = new NextAt();
+    await sendDueReminders(user, at('2026-11-09T09:30:00Z'), next); // 06:30
+    expect(next.value).toBe(at('2026-11-09T10:00:00Z').getTime()); // 07:00, 1 hora antes
+
+    const after = new NextAt();
+    await sendDueReminders(user, at('2026-11-09T10:00:00Z'), after); // envia o de 1 hora
+    expect(after.value).toBe(at('2026-11-09T10:45:00Z').getTime()); // próximo: 07:45
+    expect(nextSummaryAt(user, at('2026-11-09T10:00:00Z'))).toBeNull(); // resumos desligados
+  });
+
+  it('calcula o próximo resumo diário e semanal', async () => {
+    const u = await setup();
+    await u.agent.patch('/api/settings').send({ dailyEnabled: true, dailyTime: '07:00', weeklyEnabled: true, weeklyDay: 1, weeklyTime: '06:30' });
+    const user = (await getUserForNotify(u.user.id))!;
+    // domingo 08/11 às 20:00 local: o semanal de segunda 06:30 vem antes do diário de 07:00
+    expect(nextSummaryAt(user, at('2026-11-08T23:00:00Z'))).toBe(at('2026-11-09T09:30:00Z').getTime());
+    // segunda 09/11 às 08:00 local: próximo é o diário de terça 07:00
+    expect(nextSummaryAt(user, at('2026-11-09T11:00:00Z'))).toBe(at('2026-11-10T10:00:00Z').getTime());
   });
 
   it('não envia lembrete muito atrasado (> 10 min)', async () => {

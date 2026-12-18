@@ -21,6 +21,7 @@ import { remindersRouter } from './routes/reminders.js';
 import { settingsRouter } from './routes/settings.js';
 import { subtasksRouter, tasksRouter } from './routes/tasks.js';
 import { workflowsRouter } from './routes/workflows.js';
+import { invalidatePlan } from './notifications/wake-plan.js';
 
 export function createApp() {
   const app = express();
@@ -56,6 +57,13 @@ export function createApp() {
   });
   api.use(requireJsonForMutations);
   api.use(loadUser);
+
+  // Qualquer alteração feita pelo app (tarefa, lembrete, ajuste, inscrição de push…) faz o agendador
+  // consultar o banco na próxima chamada, em vez de esperar o horário guardado no plano.
+  api.use((req, _res, next) => {
+    if (req.method !== 'GET' && req.method !== 'HEAD' && !req.path.startsWith('/cron')) invalidatePlan();
+    next();
+  });
 
   // Qualquer alteração de dados reconcilia com o Google Calendar (em segundo plano, se estiver conectado)
   api.use((req, res, next) => {
