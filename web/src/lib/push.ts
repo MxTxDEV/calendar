@@ -1,4 +1,4 @@
-import { api } from './api';
+import { api, inPortal } from './api';
 
 export type PushSupport =
   | { ok: true }
@@ -9,6 +9,7 @@ export const isStandalone = () =>
   window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
 
 export function pushSupport(): PushSupport {
+  if (inPortal) return { ok: false, reason: 'unsupported', message: 'Ative as notificações no MyDay original.' };
   if (!window.isSecureContext) return { ok: false, reason: 'insecure', message: 'Notificações exigem uma conexão segura (HTTPS).' };
   const has = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   if (has) return { ok: true };

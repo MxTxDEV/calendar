@@ -27,6 +27,25 @@ describe('autenticação', () => {
     expect(res.headers['set-cookie'][0]).toMatch(/HttpOnly/i);
   });
 
+  it('sessão no Cérebro usa cookie particionado separado e não altera a sessão original', async () => {
+    const { agent, email } = await newUser();
+    const portal = { 'X-MyDay-Portal': '1', 'Sec-Fetch-Site': 'same-origin' };
+    const cookie = (result: any) => result.headers['set-cookie'][0];
+    const login = await request(app).post('/api/auth/login').set(portal).send({email,password:'senha-segura-123'});
+    expect(login.status).toBe(200);
+    expect(cookie(login)).toMatch(/^__Host-myday_portal=/);
+    for (const attr of ['HttpOnly','Secure','SameSite=None','Partitioned','Path=/']) expect(cookie(login)).toContain(attr);
+    const pair = cookie(login).split(';')[0];
+    expect((await request(app).get('/api/auth/me').set(portal).set('Cookie',pair)).status).toBe(200);
+    expect((await request(app).get('/api/auth/me').set('Cookie',pair)).status).toBe(401);
+    expect((await agent.get('/api/auth/me').set(portal)).status).toBe(401);
+    expect((await request(app).get('/api/auth/me').set(portal).set('Sec-Fetch-Site','cross-site').set('Cookie', pair)).status).toBe(401);
+    const logout = await request(app).post('/api/auth/logout').set(portal).set('Cookie',pair).send({});
+    expect(cookie(logout)).toContain('Partitioned');
+    expect((await request(app).get('/api/auth/me').set(portal).set('Cookie',pair)).status).toBe(401);
+    expect((await agent.get('/api/auth/me')).status).toBe(200);
+  });
+
   it('e-mail duplicado e senha fraca', async () => {
     const { email } = await newUser();
     const dup = await request(app).post('/api/auth/register').send({ name: 'X', email: email.toUpperCase(), password: 'senha-segura-123' });

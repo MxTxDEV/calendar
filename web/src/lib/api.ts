@@ -1,3 +1,5 @@
+export const inPortal = typeof window !== 'undefined' && window.parent !== window;
+
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public issues?: { path: string; message: string }[]) {
     super(message);
@@ -15,7 +17,10 @@ export async function api<T = any>(path: string, opts: { method?: string; body?:
     res = await fetch(`/api${path}`, {
       method: opts.method ?? 'GET',
       credentials: 'same-origin',
-      headers: opts.body !== undefined ? { 'Content-Type': 'application/json' } : { 'X-Requested-With': 'myday' },
+      headers: {
+        ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : { 'X-Requested-With': 'myday' }),
+        ...(inPortal ? { 'X-MyDay-Portal': '1' } : {}),
+      },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {

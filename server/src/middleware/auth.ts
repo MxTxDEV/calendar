@@ -5,6 +5,13 @@ import { query } from '../db/pool.js';
 import { HttpError } from '../lib/errors.js';
 
 export const SESSION_COOKIE = 'myday_session';
+const PORTAL_COOKIE = '__Host-myday_portal';
+export function isPortalRequest(req: Request) {
+  return req.get('X-MyDay-Portal') === '1' && req.get('Sec-Fetch-Site') === 'same-origin';
+}
+function cookieFor(req: Request) {
+  return isPortalRequest(req) ? PORTAL_COOKIE : SESSION_COOKIE;
+}
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -20,7 +27,7 @@ export function hashToken(token: string) {
   return crypto.createHmac('sha256', config.sessionSecret || 'dev-secret').update(token).digest('hex');
 }
 
-export async function createSession(res: Response, userId: string, userAgent?: string) {
+export async function createSession(res: Response, userId: string, userAgent?: string, inPortal = false) {
   const token = crypto.randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + config.sessionDays * 86400_000);
   await query('INSERT INTO sessions (user_id, token_hash, user_agent, expires_at) VALUES ($1, $2, $3, $4)', [
@@ -29,6 +36,10 @@ export async function createSession(res: Response, userId: string, userAgent?: s
     userAgent?.slice(0, 300) ?? null,
     expires,
   ]);
+  if (inPortal) {
+    res.cookie(PORTAL_COOKIE, token, { httpOnly: true, secure: true, sameSite: 'none', partitioned: true, expires, path: '/' });
+    return;
+  }
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
     secure: config.isProd,
@@ -39,13 +50,17 @@ export async function createSession(res: Response, userId: string, userAgent?: s
 }
 
 export async function destroySession(req: Request, res: Response) {
-  const token = req.cookies?.[SESSION_COOKIE];
+  const token = req.cookies?.[cookieFor(req)];
   if (token) await query('DELETE FROM sessions WHERE token_hash = $1', [hashToken(token)]);
-  res.clearCookie(SESSION_COOKIE, { path: '/' });
+  if (isPortalRequest(req)) {
+    res.clearCookie(PORTAL_COOKIE, { httpOnly: true, secure: true, sameSite: 'none', partitioned: true, path: '/' });
+  } else {
+    res.clearCookie(SESSION_COOKIE, { path: '/' });
+  }
 }
 
 export async function loadUser(req: Request, _res: Response, next: NextFunction) {
-  const token = req.cookies?.[SESSION_COOKIE];
+  const token = req.cookies?.[cookieFor(req)];
   if (!token) return next();
   const { rows } = await query(
     `UPDATE sessions s SET last_used_at = now()

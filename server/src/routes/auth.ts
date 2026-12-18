@@ -7,7 +7,7 @@ import { query, withTransaction } from '../db/pool.js';
 import { HttpError } from '../lib/errors.js';
 import { DEFAULT_CATEGORIES } from '../lib/categories-default.js';
 import { isValidTimezone } from '../lib/time.js';
-import { createSession, destroySession, requireAuth, userId } from '../middleware/auth.js';
+import { createSession, destroySession, requireAuth, userId, isPortalRequest } from '../middleware/auth.js';
 
 export const authRouter = Router();
 
@@ -32,6 +32,7 @@ const loginSchema = z.object({
 });
 
 authRouter.post('/register', limiter, async (req, res) => {
+  if (isPortalRequest(req)) throw new HttpError(403, 'Crie sua conta no MyDay original.', 'portal_signup_disabled');
   if (!config.allowSignup) {
     const { rows } = await query('SELECT count(*)::int AS n FROM users');
     if (rows[0].n > 0) throw new HttpError(403, 'Novos cadastros estão desativados.', 'signup_disabled');
@@ -70,7 +71,7 @@ authRouter.post('/login', limiter, async (req, res) => {
   // compara mesmo quando o usuário não existe, para não vazar informação pelo tempo de resposta
   const ok = await bcrypt.compare(body.password, u?.password_hash ?? '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinva');
   if (!u || !ok) throw new HttpError(401, 'E-mail ou senha incorretos.', 'invalid_credentials');
-  await createSession(res, u.id, req.headers['user-agent']);
+  await createSession(res, u.id, req.headers['user-agent'], isPortalRequest(req));
   res.json({ user: { id: u.id, email: u.email, name: u.name } });
 });
 

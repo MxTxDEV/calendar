@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, ApiError } from '../lib/api';
+import { api, ApiError, inPortal } from '../lib/api';
 
 export function AuthPage() {
   const qc = useQueryClient();
@@ -20,6 +20,10 @@ export function AuthPage() {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
       const body = mode === 'login' ? { email, password } : { name, email, password, timezone: tz };
       const r = await api<{ user: any }>(`/auth/${mode}`, { method: 'POST', body });
+      if (inPortal) {
+        try { await api('/auth/me'); }
+        catch { setError('Este navegador bloqueou a sessão dentro do painel. Use “Abrir My Day” para entrar no app original.'); return; }
+      }
       qc.setQueryData(['me'], r.user);
       qc.invalidateQueries();
     } catch (err) {
@@ -50,7 +54,7 @@ export function AuthPage() {
         </div>
         {error && <p className="error-text" role="alert">{error}</p>}
         <button className="btn primary block" style={{ height: 44 }} disabled={busy}>{busy ? 'Aguarde…' : mode === 'login' ? 'Entrar' : 'Criar conta'}</button>
-        {(cfg?.allowSignup ?? true) && (
+        {!inPortal && (cfg?.allowSignup ?? true) && (
           <p className="center small muted">
             {mode === 'login' ? 'Ainda não tem conta? ' : 'Já tem conta? '}
             <a href="#" onClick={(e) => { e.preventDefault(); setError(''); setMode(mode === 'login' ? 'register' : 'login'); }}>{mode === 'login' ? 'Criar conta' : 'Entrar'}</a>
