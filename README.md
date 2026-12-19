@@ -62,6 +62,9 @@ O repositório já traz `vercel.json` e `api/index.mjs`: o front-end vira site e
 4. **Agendador (para lembretes no minuto certo):** em **Ajustes › Agendador automático** o app mostra um endereço secreto.
    Crie um job gratuito em [cron-job.org](https://cron-job.org) com intervalo de **1 minuto** chamando esse endereço.
    (O plano Hobby da Vercel só permite cron diário; por isso o ping externo. O cron diário do `vercel.json` é apenas uma rede de segurança para os resumos.)
+   Entre um compromisso e outro, essas chamadas respondem **sem consultar o banco** (`"skipped": true`): o app guarda quando é o
+   próximo lembrete ou resumo e só acorda o Postgres nessa hora (ou a cada 30 minutos, no máximo). Assim o Neon consegue desligar
+   e a cota gratuita de compute não acaba. Qualquer alteração feita no app faz a próxima chamada consultar o banco. `&force=1` força uma rodada completa.
 5. No celular: abra o endereço → *Instalar app / Adicionar à Tela de Início* → **Ajustes › Notificações › Ativar** → *Testar notificação*.
 
 Segredos (`SESSION_SECRET`, chaves VAPID, segredo do agendador) são **gerados automaticamente** na primeira execução e guardados no banco.

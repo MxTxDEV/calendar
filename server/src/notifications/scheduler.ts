@@ -6,6 +6,7 @@ import { syncPending } from '../google/sync.js';
 import { mapSettings, type Settings } from '../routes/settings.js';
 import { dailySummary, reminderMessage, weeklySummary } from './messages.js';
 import { pushEnabled, sendToUser, type SendResult } from './push.js';
+import { NextAt } from './wake-plan.js';
 
 /** Se o servidor ficar fora do ar, resumos ainda são enviados até 3h depois do horário configurado. */
 const SUMMARY_CATCHUP_MINUTES = 180;
@@ -68,7 +69,7 @@ export async function sendWeeklySummary(user: UserRow, now: Date, opts: { force?
   });
 }
 
-export async function sendDueReminders(user: UserRow, now: Date) {
+export async function sendDueReminders(user: UserRow, now: Date, next?: NextAt) {
   const s = user.settings;
   if (!s.remindersEnabled) return 0;
   const { rows } = await query<{ max: number | null }>(
@@ -93,7 +94,11 @@ export async function sendDueReminders(user: UserRow, now: Date) {
     for (const offset of o.reminders) {
       const fireAt = anchor.minus({ minutes: offset });
       const late = local.diff(fireAt, 'minutes').minutes;
-      if (late < 0 || late >= REMINDER_GRACE_MINUTES) continue;
+      if (late < 0) {
+        next?.add(fireAt.toMillis()); // lembrete futuro: o agendador precisa acordar nesse horário
+        continue;
+      }
+      if (late >= REMINDER_GRACE_MINUTES) continue;
       if (!o.allDay && anchor < local.minus({ minutes: 1 })) continue; // já começou
       const minutesLeft = Math.max(0, Math.round(anchor.diff(local, 'minutes').minutes));
       const msg = reminderMessage(o, minutesLeft, offset);
@@ -114,6 +119,34 @@ export async function sendDueReminders(user: UserRow, now: Date) {
   return sent;
 }
 
+/** Próximo horário (ms) dos resumos diário e semanal do usuário, depois de `now`. */
+export function nextSummaryAt(user: UserRow, now: Date): number | null {
+  const s = user.settings;
+  const local = nowIn(s.timezone, now);
+  const today = local.toISODate()!;
+  const next = new NextAt();
+  for (let i = 0; i <= 7; i++) {
+    const date = addDays(today, i);
+    if (s.dailyEnabled && i <= 1) {
+      const at = localInstant(date, s.dailyTime, s.timezone);
+      if (at > local) next.add(at.toMillis());
+    }
+    if (s.weeklyEnabled) {
+      const at = localInstant(date, s.weeklyTime, s.timezone);
+      if (at.weekday === s.weeklyDay && at > local) next.add(at.toMillis());
+    }
+  }
+  return next.value;
+}
+
+/** Sincronização com o Google pendente (alteração ainda não enviada): tenta de novo em 15 minutos. */
+async function nextGoogleRetryAt(now: Date): Promise<number | null> {
+  const { rows } = await query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM google_accounts WHERE status = 'ok' AND sync_dirty`,
+  );
+  return rows[0]?.n ? now.getTime() + 15 * 60_000 : null;
+}
+
 /** Usuários com pelo menos um dispositivo inscrito. */
 async function usersToNotify(): Promise<UserRow[]> {
   const { rows } = await query(
@@ -128,22 +161,40 @@ export async function getUserForNotify(userId: string): Promise<UserRow | null> 
   return rows[0] ? { id: userId, settings: mapSettings(rows[0]) } : null;
 }
 
-/** Uma rodada do agendador. Idempotente: pode ser executada várias vezes no mesmo minuto. */
+/**
+ * Uma rodada do agendador. Idempotente: pode ser executada várias vezes no mesmo minuto.
+ * Devolve também `nextAt`: o próximo horário em que há algo a fazer (lembrete, resumo ou sincronização
+ * pendente), usado para não consultar o banco nas chamadas do minuto até lá (ver wake-plan.ts).
+ */
 export async function runTick(now: Date = new Date()) {
+  const next = new NextAt();
   // sincronização com o Google Calendar (independe de push estar configurado)
   const google = await syncPending().catch((e) => { console.error('[scheduler] google', e); return 0; });
-  if (!pushEnabled()) return { users: 0, google };
+  try {
+    next.add(await nextGoogleRetryAt(now));
+  } catch (err) {
+    console.error('[scheduler] erro ao planejar a sincronização', err);
+    next.add(now.getTime() + 60_000);
+  }
+  if (!pushEnabled()) return { users: 0, google, nextAt: next.value };
   const users = await usersToNotify();
   for (const user of users) {
-    for (const job of [sendDailySummary, sendWeeklySummary, sendDueReminders] as const) {
+    const jobs = [
+      ['sendDailySummary', () => sendDailySummary(user, now)],
+      ['sendWeeklySummary', () => sendWeeklySummary(user, now)],
+      ['sendDueReminders', () => sendDueReminders(user, now, next)],
+    ] as const;
+    for (const [name, job] of jobs) {
       try {
-        await job(user, now);
+        await job();
       } catch (err) {
-        console.error(`[scheduler] erro em ${job.name} para ${user.id}`, err);
+        console.error(`[scheduler] erro em ${name} para ${user.id}`, err);
+        next.add(now.getTime() + 60_000); // falhou: tenta de novo no próximo minuto
       }
     }
+    next.add(nextSummaryAt(user, now));
   }
-  return { users: users.length, google };
+  return { users: users.length, google, nextAt: next.value };
 }
 
 let timer: NodeJS.Timeout | null = null;
